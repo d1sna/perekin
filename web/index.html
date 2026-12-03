@@ -84,6 +84,9 @@ input.device-name:hover{border-color:var(--line)}
 input.device-name:focus{outline:none;border-color:var(--accent);background:var(--card)}
 .device-note{font-size:12px;color:var(--muted)}
 .device-note.ok{color:var(--ok)}
+.device-note.warn{color:var(--warn)}
+.advice{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--warn);font-size:13px;text-align:center}
+.advice .btn{background:var(--card);color:var(--text)}
 .joint{position:relative;display:grid;place-items:center;width:44px;height:28px}
 .joint::before{content:"";position:absolute;inset:50% 0 auto;height:2px;margin-top:-1px;background:var(--ok);opacity:.45}
 .joint span{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--card)}
@@ -122,6 +125,7 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
     <span class="joint" role="img" data-t-label="Connected"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>
     <div class="device"><span class="device-icon" id="peerIcon" aria-hidden="true"></span><span class="device-name" id="peerNameText"></span><span class="device-note ok" id="peerNote"></span></div>
   </div>
+  <div class="advice" id="advice" hidden><p data-t="The devices are not connected over the local network, so transfers can be slower. Put both on the same Wi-Fi network (not a guest one), turn off VPN, then reconnect."></p><button type="button" class="btn small" id="reconnect" data-t="Reconnect"></button></div>
   <button type="button" class="dropzone" id="pick">
     <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
     <span class="lead" id="pickLead"></span>
@@ -146,7 +150,7 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 const ru={
   'File transfer':'Передача файлов','QR code':'QR-код',
   'Setting up':'Подготовка','Waiting for the other device':'Ждём второе устройство','Connecting':'Подключаемся',
-  'Connected':'Устройства соединены','local network':'локальная сеть','over the internet':'через интернет','through a relay server':'через сервер-посредник','This device:':'Это устройство:','this device':'это устройство','connected':'подключено','Name of this device':'Название этого устройства','Device':'Устройство','Disconnected':'Соединение разорвано','Offline':'Нет связи',
+  'Connected':'Устройства соединены','local network':'локальная сеть','over the internet':'через интернет','through a relay server':'через сервер-посредник','This device:':'Это устройство:','this device':'это устройство','Reconnect':'Переподключиться','The devices are not connected over the local network, so transfers can be slower. Put both on the same Wi-Fi network (not a guest one), turn off VPN, then reconnect.':'Устройства соединены не по локальной сети, поэтому передача может идти медленнее. Подключите оба к одной сети Wi-Fi (не гостевой), выключите VPN и переподключитесь.','connected':'подключено','Name of this device':'Название этого устройства','Device':'Устройство','Disconnected':'Соединение разорвано','Offline':'Нет связи',
   'Setting up the session…':'Готовим сеанс…','Connecting to the other device…':'Подключаемся ко второму устройству…',
   'Open this page on the other device':'Откройте эту страницу на втором устройстве',
   'Scan the code with its camera or send it the link. Keep this page open.':'Наведите на код его камеру или отправьте ссылку. Не закрывайте эту страницу.',
@@ -234,8 +238,7 @@ function start(){
   peer.on('open',id=>{
     if(guest){
       phase='connecting';render()
-      attach(peer.connect(roomId,{reliable:true,serialization:'raw'}))
-      setTimeout(()=>{if(phase==='connecting')fail('Could not connect','Check the internet connection on both devices and try again.')},20000)
+      join()
     }else{
       inviteUrl=location.origin+location.pathname+'#'+id
       $('qr').innerHTML=qrSvg(inviteUrl)
@@ -245,6 +248,8 @@ function start(){
   })
   peer.on('connection',arriving=>{
     if(arriving.metadata?.lane!==undefined&&!guest&&conn&&arriving.peer===conn.peer)return addLane(arriving,conn)
+    // The same device connecting again replaces its previous connection.
+    if(!guest&&conn&&arriving.peer===conn.peer&&arriving.metadata?.lane===undefined){dropConnection();return attach(arriving)}
     // A room serves one device at a time.
     if(conn||guest){arriving.on('open',()=>arriving.close());return}
     attach(arriving)
@@ -257,6 +262,28 @@ function start(){
     if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(error.type)&&(phase==='starting'||phase==='connecting'))
       fail('Could not connect','Check the internet connection on both devices and try again.')
   })
+}
+function join(){
+  const connection=peer.connect(roomId,{reliable:true,serialization:'raw'})
+  attach(connection)
+  setTimeout(()=>{if(phase==='connecting'&&conn===connection)fail('Could not connect','Check the internet connection on both devices and try again.')},20000)
+}
+// Ends the current connection without treating it as a lost one.
+function dropConnection(){
+  const old=conn,oldLanes=lanes
+  conn=null;lanes=[];inbound.clear()
+  for(const lane of oldLanes)lane.close()
+  for(const item of [...transfers])breakOff(item,'failed')
+  old?.close()
+}
+// Sets the connection up again so the browsers can pick a better path, for example after joining the same Wi-Fi.
+function reconnect(){
+  if(transfers.some(item=>['queued','active'].includes(item.status)))return
+  if(!guest)return tell(conn,{t:'reconnect'})
+  dropConnection()
+  phase='connecting';render()
+  if(peer.disconnected&&!peer.destroyed)peer.reconnect()
+  setTimeout(join,300)
 }
 function attach(connection){
   conn=connection
@@ -482,6 +509,7 @@ function receive(data){
   let message
   try{message=JSON.parse(data)}catch{return}
   if(!message||typeof message!=='object')return
+  if(message.t==='reconnect')return reconnect()
   if(message.t==='hello'){peerName=String(message.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40);peerKind=message.kind==='phone'?'phone':'computer';return render()}
   if(message.t==='meta'){
     const item={id:String(message.id).replace(/[^a-z0-9]/g,'').slice(0,40),seq:Number(message.seq)>>>0,out:false,
@@ -600,6 +628,10 @@ function draw(){
     if($('peerIcon').dataset.kind!==peerKind){$('peerIcon').dataset.kind=peerKind;$('peerIcon').innerHTML=icons[peerKind]}
     $('peerNameText').textContent=peerName||t('Device')
     $('peerNote').textContent=t(path||'connected')
+    const outside=route==='direct'||route==='relay'
+    $('peerNote').className='device-note '+(outside?'warn':'ok')
+    $('advice').hidden=!outside
+    $('reconnect').hidden=transfers.some(item=>['queued','active'].includes(item.status))
     const dragging=document.querySelector('.card').classList.contains('dragging')
     const touch=matchMedia('(hover:none)').matches
     $('pick').classList.toggle('tall',!transfers.length)
@@ -625,6 +657,7 @@ for(const input of document.querySelectorAll('.name-input')){
   }
   input.onkeydown=event=>{if(event.key==='Enter')input.blur()}
 }
+$('reconnect').onclick=reconnect
 $('restart').onclick=()=>{location.href=location.pathname}
 const card=document.querySelector('.card')
 for(const type of ['dragenter','dragover','dragleave','drop']){
