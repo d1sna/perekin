@@ -243,8 +243,12 @@ async function detectRoute(connection){
     for(const report of stats.values())if(report.type==='transport'&&report.selectedCandidatePairId)pair=stats.get(report.selectedCandidatePairId)
     if(!pair)for(const report of stats.values())if(report.type==='candidate-pair'&&report.nominated&&report.state==='succeeded')pair=report
     if(!pair)return
-    const types=[stats.get(pair.localCandidateId)?.candidateType,stats.get(pair.remoteCandidateId)?.candidateType]
-    route=types.includes('relay')?'relay':types.every(type=>type==='host')?'local':'direct'
+    const ends=[stats.get(pair.localCandidateId),stats.get(pair.remoteCandidateId)]
+    // A browser that hides local addresses shows up on the other side as a "peer reflexive"
+    // candidate, so that type alone says nothing; its address tells whether the path is local.
+    const inside=address=>!address||address.endsWith('.local')||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd]|fe80:)/i.test(address)
+    const local=end=>end?.candidateType==='host'||(end?.candidateType==='prflx'&&inside(end.address||end.ip))
+    route=ends.some(end=>end?.candidateType==='relay')?'relay':ends.every(local)?'local':'direct'
     render()
   }catch{}
 }
