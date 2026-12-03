@@ -9,10 +9,11 @@ Send files straight from one device to another, without uploading them to a clou
 
 Live at https://d1sna.github.io/perekin/
 
-Open the page on one device, then scan its QR code (or open its link) on the other. Once the two browsers are connected, either side can send files to the other, several at a time.
+Open the page on both devices. If they are on the same network, each one shows the other under **Devices nearby**: choose it there and accept the request on the other side. Otherwise scan the QR code (or open the link) shown by one device on the other. Once the two browsers are connected, either side can send files to the other, several at a time.
 
 - Files travel directly between the two browsers over WebRTC and are not stored on a server. On the same Wi-Fi network the browsers normally pick a path inside the local network; the header shows which path is in use (local network, direct over the internet, or a relay).
 - The page uses the public PeerJS service to introduce the devices to each other, so both need internet access to connect.
+- Nearby devices find each other without a server of their own: every page asks a public service (Cloudflare, with ipify as a fallback) for the network's public IPv4 address and joins a PeerJS room named after a hash of it. Only pages that are open are listed, and a connection from the list has to be accepted by hand. Networks that share one public address, such as a mobile carrier or a large office, share one list, so accept only devices you recognise. An invite link carries a one-time token and connects without asking.
 - A received file is written to the browser's private storage as it arrives and is then saved to Downloads, so large files are limited by free disk space (about twice the file size while saving), not by memory. Browsers without that storage API fall back to memory.
 - File data is spread over several parallel connections. Speed is still bounded by WebRTC data channels and is lower than a plain download inside the local network; the page shows the current rate.
 - Keep both pages open and in the foreground during a transfer. The page keeps the screen awake while a transfer runs where the browser allows it.
