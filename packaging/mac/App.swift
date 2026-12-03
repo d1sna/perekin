@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let configuration = WKWebViewConfiguration()
     configuration.applicationNameForUserAgent = "PerekinApp"
     configuration.userContentController.add(self, name: "perekin")
-    page = PageView(frame: NSRect(x: 0, y: 0, width: 440, height: 700), configuration: configuration)
+    page = PageView(frame: NSRect(x: 0, y: 0, width: 440, height: 770), configuration: configuration)
     page.setValue(false, forKey: "drawsBackground")
     page.onFiles = { [weak self] urls in self?.share(urls[0].path) }
 
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     window.contentView = page
     window.center()
-    window.setFrameAutosaveName("PerekinWindow")
+    window.setFrameAutosaveName("PerekinWindowTall")
   }
 
   private func showWindow() {

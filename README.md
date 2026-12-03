@@ -9,7 +9,12 @@ Send files straight from one device to another, without uploading them to a clou
 
 Live at https://d1sna.github.io/perekin/
 
-Open the page on both devices. If they are on the same network, each one shows the other under **Devices nearby**: choose it there and accept the request on the other side. Otherwise scan the QR code (or open the link) shown by one device on the other. Once the two browsers are connected, either side can send files to the other, several at a time.
+Open the page on the sending device and choose the files first. The page then shows the devices nearby and a QR code:
+
+- **Device nearby** — a device on the same network that has the page open. Press **Send** next to it; once its user accepts, the files go there at once.
+- **QR code or link** — scan the code with the receiving device (or open the link there) and the files go there as soon as it connects. This also works across different networks.
+
+After that the two devices stay connected and either side can send more files. A device that only waits for files just keeps the page open; it can also show its own QR code for the sender to scan.
 
 - Files travel directly between the two browsers over WebRTC and are not stored on a server. On the same Wi-Fi network the browsers normally pick a path inside the local network; the header shows which path is in use (local network, direct over the internet, or a relay).
 - The page uses the public PeerJS service to introduce the devices to each other, so both need internet access to connect.
@@ -48,6 +53,7 @@ This creates `dist/Perekin.app`; move it to Applications and open it once. Build
 
 - The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
 - To send a file: drop it on the window or on the Dock icon, or choose **Share → Perekin** in Finder's context menu. The file is shared straight from disk.
+- Devices on the same network that have the web version open appear under the QR code. **Send** asks such a device whether it wants the file; when its user agrees, it downloads the file straight from the Mac, at the speed of the local network and without scanning anything.
 - The app switches its Share menu item on when it starts. If Perekin is still missing from the menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 
 The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
@@ -69,6 +75,10 @@ The link stays valid until you press **Stop sharing**, choose another file or st
 3. The file is saved to `~/Downloads`. If the name is taken, a numeric suffix is added. **Show in Finder** reveals it.
 
 The link accepts one upload and must be used within five minutes. A canceled or interrupted upload leaves nothing behind.
+
+### Nearby devices
+
+To find devices nearby, the local app does what the web version does: the server asks a public service (Cloudflare, with ipify as a fallback) for the network's public IPv4 address, and the page joins the PeerJS room named after a hash of it, loading the PeerJS library from a CDN. This is the only part of the local app that uses the internet; without it the list stays hidden and everything else works as before. The app appears to others as "Mac (Perekin)". An offer carries the file name, its size and the local download link, and the receiving page only accepts links that point into a private network.
 
 ### Network and security
 

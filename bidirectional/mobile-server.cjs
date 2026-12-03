@@ -254,6 +254,22 @@ async function drop(req,res) {
   }
 }
 let origin, lastPagePoll = 0
+// Devices on one network find each other in a public PeerJS room named after a hash of the network's
+// public address, the same way the web version does. The page joins it; the server only works out the name.
+let lobby = ''
+async function findLobby() {
+  let address = ''
+  try {
+    const found = /^ip=(.+)$/m.exec(await (await fetch('https://1.1.1.1/cdn-cgi/trace', {signal:AbortSignal.timeout(5000)})).text())
+    if (found) address = found[1]
+  } catch {}
+  if (!address) try {
+    address = (await (await fetch('https://api.ipify.org?format=json', {signal:AbortSignal.timeout(5000)})).json()).ip || ''
+  } catch {}
+  lobby = address ? 'perekin-nearby-' + require('node:crypto').createHash('sha256').update('perekin nearby ' + address).digest('hex').slice(0, 24) : ''
+}
+findLobby()
+setInterval(findLobby, 10 * 60 * 1000).unref()
 const ui = server(async (req,res) => {
   // The page is bound to one origin; send localhost visitors to it instead of a blank 403.
   if (req.method === 'GET' && req.headers.host === 'localhost:'+ui.address().port)
@@ -264,13 +280,13 @@ const ui = server(async (req,res) => {
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({ui:Date.now()-lastPagePoll < 4000}))
   if (req.method === 'GET' && req.url === '/state') {
     if (req.headers['sec-fetch-site']) lastPagePoll = Date.now()
-    const state = {host:ip, share:current ? shareState(current) : null, receive:receive.snapshot()}
+    const state = {host:ip, lobby, share:current ? shareState(current) : null, receive:receive.snapshot()}
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(state))
   }
   if (dev && req.method === 'GET' && req.url === '/dev/version')
     return res.writeHead(200, {'Content-Type':'text/plain'}).end(revision(readFileSync(pagePath)))
   if(req.method==='GET' && req.url==='/') {
-    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://unpkg.com; img-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; frame-ancestors 'none'; base-uri 'none'")
     return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(dev ? devPage() : page)
   }
   if(req.method!=='POST' || req.headers.origin!==origin) return res.writeHead(403).end()

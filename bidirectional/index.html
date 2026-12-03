@@ -81,6 +81,14 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 .btn:disabled{opacity:.55}
 .btn.done{color:var(--ok)}
 
+.nearby{align-self:stretch;display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.section-title{font-size:13px;font-weight:650;color:var(--muted);text-align:left}
+.near-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.near-list li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--soft);text-align:left}
+.near-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.near-note{font-size:13px;color:var(--muted);padding-right:8px}
+.near-note.ok{color:var(--ok)}
+.near-list .btn{flex:none;min-height:32px;padding:4px 14px;border-radius:9px;font-size:13px;background:var(--raised);color:var(--accent)}
 .notice{padding:10px 12px;border-radius:12px;font-size:14px;text-align:center;background:var(--warn-soft);color:var(--warn)}
 .notice:empty{display:none}
 .notice.info{background:var(--soft);color:var(--muted)}
@@ -127,6 +135,10 @@ html.app button{cursor:default}
     <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="sendFileName"></p><p class="file-size" id="sendFileSize"></p></div></div>
     <div class="transfer"><p class="state" id="sendState" role="status"></p><div class="bar" id="sendBar" hidden><i></i></div></div>
     <div class="actions"><button type="button" class="btn" id="copySend"></button><button type="button" class="btn danger" id="cancel" data-t="Stop sharing"></button></div>
+    <div class="nearby" id="nearSend" hidden>
+      <p class="section-title" data-t="Or send to a device nearby"></p>
+      <ul class="near-list" id="nearList"></ul>
+    </div>
   </section>
   <p class="notice" role="status" id="status"></p>
 </div>
@@ -167,7 +179,7 @@ const ru={
   'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
   'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
   'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
-  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','QR code':'QR-код',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
   'Could not open the file. Choose it again.':'Не удалось открыть файл. Выберите его снова.',
   'Preparation canceled.':'Подготовка отменена.','Not enough free space on the Mac.':'На Mac недостаточно свободного места.',
@@ -218,7 +230,7 @@ const qrSrc=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 function setQr(img,svg){if(img.dataset.svg!==svg){img.dataset.svg=svg;img.src=qrSrc(svg)}}
 function setBar(bar,pct){bar.firstElementChild.style.width=pct+'%'}
 
-const state={host:'',share:null,receive:{phase:'off'}}
+const state={host:'',lobby:'',share:null,receive:{phase:'off'}}
 const copied={}
 const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
 let tabName='send',notice=null,picking=false,preparation=null,offline=false,loaded=false,epoch=0,timer
@@ -301,6 +313,7 @@ function render(){
     $('sendBar').hidden=status.pct===undefined
     if(status.pct!==undefined)setBar($('sendBar'),status.pct)
     copyButton($('copySend'),'send')
+    drawNearby(share)
   }
   $('status').textContent=notice&&notice.tab==='send'?t(notice.key):''
   $('status').classList.toggle('info',!!notice&&neutral.has(notice.key))
@@ -340,7 +353,7 @@ async function refresh(){
     const response=await fetch('/state',{cache:'no-store'})
     if(!response.ok)throw Error()
     const next=await response.json()
-    if(mine===epoch){Object.assign(state,next);measure();offline=false;loaded=true;render()}
+    if(mine===epoch){Object.assign(state,next);measure();startNearby();offline=false;loaded=true;render()}
   }catch{if(mine===epoch){offline=true;render()}}
   finally{clearTimeout(timer);timer=setTimeout(refresh,1000)}
 }
@@ -469,6 +482,108 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
   try{localStorage.setItem(langKey,lang)}catch{}
   render()
 }
+// Nearby devices: pages of the web version that are open on this network. This page joins the same
+// PeerJS room as they do and can offer them the shared file; they then download it straight from this Mac.
+const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:''}
+const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer'})
+function nearListed(entry){
+  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:String(entry.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),
+    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':''}:null
+}
+function startNearby(){
+  if(!window.Peer||!window.RTCPeerConnection||near.peer||!state.lobby)return
+  const alphabet='abcdefghijklmnopqrstuvwxyz0123456789'
+  // The id prefix marks this peer as the Mac app, whatever version of the page keeps the list.
+  near.peer=new Peer('perekinapp'+Array.from(crypto.getRandomValues(new Uint8Array(10)),byte=>alphabet[byte%36]).join(''))
+  near.peer.on('open',enterNearby)
+  near.peer.on('disconnected',()=>setTimeout(()=>{if(!near.peer.destroyed&&near.peer.disconnected)near.peer.reconnect()},1500))
+  near.peer.on('error',error=>{if(error.type==='peer-unavailable'&&String(error.message).includes(state.lobby))nearLost(near.hub)})
+}
+// The first page on a network keeps the list of devices (the hub); the others report to it.
+function enterNearby(){
+  if(near.lobbyPeer||near.hub||!near.peer||near.peer.destroyed)return
+  const room=state.lobby,candidate=new Peer(room)
+  near.lobbyPeer=candidate
+  candidate.on('open',()=>{
+    candidate.on('connection',member=>{
+      member.on('data',data=>{
+        const entry=nearListed(data)
+        if(!entry||(near.members.size>=24&&!near.members.has(member)))return member.close()
+        near.members.set(member,entry);nearAnnounce()
+      })
+      const gone=()=>{if(near.members.delete(member))nearAnnounce()}
+      member.on('close',gone);member.on('error',gone)
+    })
+    nearAnnounce()
+  })
+  candidate.on('disconnected',()=>setTimeout(()=>{if(near.lobbyPeer===candidate&&!candidate.destroyed&&candidate.disconnected)candidate.reconnect()},1500))
+  candidate.on('error',error=>{
+    if(near.lobbyPeer!==candidate)return
+    if(error.type==='unavailable-id'){
+      candidate.destroy();near.lobbyPeer=null
+      const link=near.peer.connect(room,{serialization:'json',metadata:{lobby:true}})
+      near.hub=link
+      link.on('open',()=>link.send(nearMe()))
+      link.on('data',list=>{near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id).slice(0,24);render()})
+      link.on('close',()=>nearLost(link));link.on('error',()=>nearLost(link))
+      setTimeout(()=>{if(near.hub===link&&!link.open){link.close();nearLost(link)}},15000)
+    }else if(['network','server-error','socket-error','socket-closed'].includes(error.type)){
+      candidate.destroy();near.lobbyPeer=null;near.members.clear();near.list=[];render()
+      setTimeout(enterNearby,5000+Math.random()*3000)
+    }
+  })
+}
+function nearLost(link){
+  if(!link||near.hub!==link)return
+  near.hub=null;near.list=[];render()
+  setTimeout(enterNearby,300+Math.random()*1500)
+}
+function nearAnnounce(){
+  if(!near.lobbyPeer?.open)return
+  const all=[nearMe(),...near.members.values()]
+  for(const member of near.members.keys())if(member.open)member.send(all)
+  near.list=all.filter(entry=>entry.id!==near.peer.id);render()
+}
+// Asks a nearby page whether its user wants the shared file; the page answers and downloads it by the link.
+function offerTo(device){
+  const share=state.share
+  if(!share||!near.peer||near.asked[device.id]==='asked')return
+  const link=near.peer.connect(device.id,{serialization:'json',metadata:{kind:'offer',name:nearMe().name,file:{name:share.name,size:Number(share.size)},url:share.url+'/view'}})
+  near.asked[device.id]='asked';render()
+  const settle=answer=>{if(near.asked[device.id]==='asked'){near.asked[device.id]=answer;render()}}
+  link.on('data',message=>{if(message?.t==='accepted'||message?.t==='declined'){settle(message.t);link.close()}})
+  link.on('close',()=>settle('declined'));link.on('error',()=>settle('declined'))
+  setTimeout(()=>{if(near.asked[device.id]==='asked')link.close()},60000)
+}
+function drawNearby(share){
+  // Answers belong to one shared file; a new file starts with a clean list.
+  if(near.askedFor!==share.url){near.askedFor=share.url;near.asked={}}
+  const devices=near.list.filter(entry=>entry.role!=='app')
+  $('nearSend').hidden=!devices.length
+  const signature=lang+JSON.stringify(devices)+JSON.stringify(near.asked)
+  if($('nearList').dataset.signature===signature)return
+  $('nearList').dataset.signature=signature;$('nearList').textContent=''
+  for(const device of devices){
+    const row=document.createElement('li'),name=document.createElement('span')
+    name.className='near-name';name.textContent=device.name||t('Device');row.append(name)
+    const answer=near.asked[device.id]
+    if(answer){
+      const note=document.createElement('span')
+      note.className='near-note'+(answer==='accepted'?' ok':'')
+      note.textContent=t({asked:'Waiting for an answer…',accepted:'Accepted',declined:'Declined'}[answer]);row.append(note)
+    }
+    if(answer!=='asked'&&answer!=='accepted'){
+      const button=document.createElement('button')
+      button.type='button';button.className='btn';button.textContent=t('Send');button.onclick=()=>offerTo(device);row.append(button)
+    }
+    $('nearList').append(row)
+  }
+}
+// PeerJS comes from a CDN; without internet the nearby list simply stays hidden and the QR code still works.
+const peerScript=document.createElement('script')
+peerScript.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
+peerScript.onload=startNearby
+document.head.append(peerScript)
 // Called by the Mac app after it shared a file dropped on its window or icon, or sent from the Share menu.
 window.perekinShared=()=>{card.classList.remove('dragging');tabName='send';notice=null;render();refresh()}
 render();refresh()
