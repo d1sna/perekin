@@ -6,9 +6,10 @@ const QRCode = require('../vendor/QRCode')
 const level = require('../vendor/QRCode/QRErrorCorrectLevel')
 const pagePath = require('node:path').join(__dirname, 'index.html')
 const dev = process.argv.includes('--dev')
-const uiPort = dev ? Number(process.env.DEV_PORT || 43133) : 0
-if (dev && (!Number.isInteger(uiPort) || uiPort < 1 || uiPort > 65535))
-  throw Error('DEV_PORT must be an integer between 1 and 65535.')
+// PORT pins the control page to a fixed address (the Mac app relies on it); without it a free port is picked.
+const uiPort = Number(dev ? process.env.DEV_PORT || 43133 : process.env.PORT || 0)
+if (!Number.isInteger(uiPort) || uiPort < 0 || uiPort > 65535 || (dev && !uiPort))
+  throw Error((dev ? 'DEV_PORT' : 'PORT') + ' must be an integer between 1 and 65535.')
 const page = dev ? null : readFileSync(pagePath)
 const instance = randomBytes(12).toString('hex')
 function revision(html) {
@@ -217,7 +218,7 @@ async function drop(req,res) {
   req.setTimeout(120000,()=>req.destroy())
   let handle
   try {
-    const path = join(tmpdir(),'file-transfer-'+randomBytes(24).toString('hex'))
+    const path = join(tmpdir(),'anydrop-'+randomBytes(24).toString('hex'))
     handle = await open(path,'wx+',0o600)
     await unlink(path) // macOS frees the storage even if the process is killed.
     if (pending !== upload) return
@@ -237,13 +238,17 @@ async function drop(req,res) {
     if (handle) await handle.close()
   }
 }
-let origin
+let origin, lastPagePoll = 0
 const ui = server(async (req,res) => {
   // The page is bound to one origin; send localhost visitors to it instead of a blank 403.
   if (req.method === 'GET' && req.headers.host === 'localhost:'+ui.address().port)
     return res.writeHead(302,{Location:origin+req.url}).end()
   if ('http://'+req.headers.host !== origin) return res.writeHead(403).end()
+  // Lets the Mac app see that the server is up and whether a page is currently showing it.
+  if (req.method === 'GET' && req.url === '/alive')
+    return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({ui:Date.now()-lastPagePoll < 4000}))
   if (req.method === 'GET' && req.url === '/state') {
+    if (req.headers['sec-fetch-site']) lastPagePoll = Date.now()
     const state = {host:ip, share:current ? shareState(current) : null, receive:receive.snapshot()}
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(state))
   }

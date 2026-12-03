@@ -1,9 +1,10 @@
 {
-  "name": "direct-file-transfer",
+  "name": "anydrop",
   "private": true,
   "scripts": {
     "start": "node bidirectional/mobile-server.cjs",
-    "dev": "node bidirectional/dev.cjs"
+    "dev": "node bidirectional/dev.cjs",
+    "build:app": "zsh scripts/build-mac-app.sh"
   },
   "engines": {
     "node": ">=20"

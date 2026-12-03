@@ -1,4 +1,4 @@
-# Direct file transfer
+# AnyDrop
 
 Send files straight from one device to another, without uploading them to a cloud. There are two ways to use it:
 
@@ -7,7 +7,7 @@ Send files straight from one device to another, without uploading them to a clou
 
 ## Web version
 
-Live at https://d1sna.github.io/direct-file-transfer/
+Live at https://d1sna.github.io/anydrop/
 
 Open the page on one device, then scan its QR code (or open its link) on the other. Once the two browsers are connected, either side can send files to the other, several at a time.
 
@@ -34,6 +34,22 @@ npm start
 ```
 
 Open the `127.0.0.1` address printed in the terminal in a browser on the Mac. Both devices must be on the same Wi-Fi network (or the Mac on the phone's hotspot). The interface is available in English and Russian.
+
+### Mac app
+
+To start the local app from the Dock instead of a terminal, build it once:
+
+```sh
+npm run build:app
+```
+
+This creates `dist/AnyDrop.app`; move it to Applications. It uses the Node.js already installed on the Mac.
+
+- Opening the app starts the server at http://127.0.0.1:43128/ and shows the page (in its own window if Google Chrome is installed, otherwise in the default browser).
+- Dropping a file on the app icon shares that file straight from disk and shows its QR code.
+- The app stays in the Dock while the server is running; quitting it stops the server.
+
+The app is not signed with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch. Rebuild it after changing the server or the pages: it carries its own copy of them.
 
 ### Mac to phone
 
@@ -92,4 +108,5 @@ The first command restarts it, the second stops it.
 - `bidirectional/index.html` — page for the Mac.
 - `bidirectional/receive.html` — page for the phone (upload, download and expired-link views).
 - `web/` — static peer-to-peer web version.
+- `packaging/mac/` and `scripts/build-mac-app.sh` — sources and build script of the Mac app.
 - `vendor/QRCode` — QR code generator.

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en" data-mode="upload"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b1017" media="(prefers-color-scheme:dark)">
-<title>File transfer</title>
+<title>AnyDrop</title>
 <style>
 :root{color-scheme:light dark;--bg:#eef2f9;--glow:#d9e6ff;--card:#fff;--raised:#fff;--text:#101a2c;--muted:#5d6b80;--line:#e1e7f0;--soft:#f3f6fb;--accent:#1f6feb;--accent-hover:#195fd0;--accent-ink:#fff;--accent-soft:#e8f0ff;--ok:#0c7f57;--ok-soft:#e2f6ed;--warn:#a55208;--warn-soft:#fdf1dd;--danger:#c33535;--danger-soft:#fdecec;--shadow:0 1px 2px #1b2b4a0d,0 16px 48px #1b2b4a1c}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1017;--glow:#13233f;--card:#151c27;--raised:#2b3648;--text:#e9eef6;--muted:#98a5b8;--line:#283244;--soft:#1c2533;--accent:#4d94ff;--accent-hover:#6aa6ff;--accent-ink:#06142b;--accent-soft:#182a47;--ok:#42d19a;--ok-soft:#11301f;--warn:#f0b35a;--warn-soft:#38290f;--danger:#ff8080;--danger-soft:#3a191b;--shadow:0 1px 2px #0006,0 16px 48px #0009}}
@@ -97,7 +97,7 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 </main>
 <script>
 const ru={
-  'File transfer':'Передача файлов','Send to Mac':'Отправить на Mac','File from Mac':'Файл с Mac',
+  'Send to Mac':'Отправить на Mac','File from Mac':'Файл с Mac',
   'Over the local network':'По локальной сети','Choose a file':'Выбрать файл',
   'It will be saved to Downloads on the Mac.':'Он сохранится в «Загрузки» на Mac.',
   'Choose another file':'Выбрать другой файл','Cancel':'Отменить','Download':'Скачать',
@@ -115,7 +115,7 @@ const icons={
   warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>'
 }
 const $=id=>document.getElementById(id)
-const langKey='local-transfer-language'
+const langKey='anydrop-language'
 function initialLanguage(){
   try{const saved=localStorage.getItem(langKey);if(saved==='ru'||saved==='en')return saved}catch{}
   return /^ru(?:-|$)/i.test(navigator.languages?.[0]||navigator.language||'')?'ru':'en'
@@ -140,7 +140,7 @@ if(mode==='download'){
 }
 function render(){
   document.documentElement.lang=lang
-  const heading=mode==='download'?'File from Mac':mode==='gone'?'File transfer':'Send to Mac'
+  const heading=mode==='download'?'File from Mac':mode==='gone'?'AnyDrop':'Send to Mac'
   document.title=t(heading)
   $('heading').textContent=t(heading);$('subheading').textContent=t('Over the local network')
   for(const node of document.querySelectorAll('[data-t]'))node.textContent=t(node.dataset.t)
