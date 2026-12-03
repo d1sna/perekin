@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private let stateFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/AnyDrop")
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    enableShareExtension()
     buildMenu()
     buildWindow()
     startServer()
@@ -56,6 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         return
       }
     }
+  }
+
+  /// macOS registers a new Share extension switched off; turning it on here saves a trip to System Settings.
+  private func enableShareExtension() {
+    let tool = Process()
+    tool.executableURL = URL(fileURLWithPath: "/usr/bin/pluginkit")
+    tool.arguments = ["-e", "use", "-i", "local.anydrop.share"]
+    tool.standardOutput = FileHandle.nullDevice
+    tool.standardError = FileHandle.nullDevice
+    try? tool.run()
   }
 
   // MARK: Window

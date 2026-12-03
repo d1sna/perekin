@@ -47,7 +47,7 @@ This creates `dist/AnyDrop.app`; move it to Applications and open it once. Build
 
 - The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
 - To send a file: drop it on the window or on the Dock icon, or choose **Share → AnyDrop** in Finder's context menu. The file is shared straight from disk.
-- If AnyDrop is missing from the Share menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
+- The app switches its Share menu item on when it starts. If AnyDrop is still missing from the menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 
 The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
 
