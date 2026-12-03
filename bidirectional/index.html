@@ -89,6 +89,11 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 .near-note{font-size:13px;color:var(--muted);padding-right:8px}
 .near-note.ok{color:var(--ok)}
 .near-list .btn{flex:none;min-height:32px;padding:4px 14px;border-radius:9px;font-size:13px;background:var(--raised);color:var(--accent)}
+.inbox{display:grid;gap:8px}
+.inbox-ask{display:grid;gap:10px;padding:12px;border-radius:14px;background:var(--accent-soft);font-size:14px;font-weight:600;text-align:center}
+.inbox .near-list li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:9px 8px 8px 12px}
+.inbox .near-name{grid-column:1/3;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.inbox .near-note{padding:0}
 .notice{padding:10px 12px;border-radius:12px;font-size:14px;text-align:center;background:var(--warn-soft);color:var(--warn)}
 .notice:empty{display:none}
 .notice.info{background:var(--soft);color:var(--muted)}
@@ -114,6 +119,10 @@ html.app button{cursor:default}
   <button type="button" id="receiveTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg><span data-t="Receive"></span></button>
 </nav>
 
+<div class="inbox" id="inbox" hidden>
+  <div class="inbox-ask" id="inboxAsk" hidden><p id="inboxAskText"></p><div class="actions"><button type="button" class="btn" id="inboxDecline" data-t="Decline"></button><button type="button" class="btn primary" id="inboxAccept" data-t="Accept"></button></div></div>
+  <ul class="near-list" id="inboxList"></ul>
+</div>
 <div class="panel" id="sendPanel">
   <section id="pick">
     <button type="button" class="dropzone" id="file">
@@ -179,7 +188,9 @@ const ru={
   'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
   'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
   'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
-  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Accept':'Принять','Decline':'Отклонить',
+  '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
+  'Receiving {pct}%':'Получено {pct} %','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
   'Could not open the file. Choose it again.':'Не удалось открыть файл. Выберите его снова.',
   'Preparation canceled.':'Подготовка отменена.','Not enough free space on the Mac.':'На Mac недостаточно свободного места.',
@@ -315,6 +326,7 @@ function render(){
     copyButton($('copySend'),'send')
     drawNearby(share)
   }
+  drawInbox()
   $('status').textContent=notice&&notice.tab==='send'?t(notice.key):''
   $('status').classList.toggle('info',!!notice&&neutral.has(notice.key))
   $('receiveStatus').textContent=notice&&notice.tab==='receive'?t(notice.key):''
@@ -496,6 +508,7 @@ function startNearby(){
   // The id prefix marks this peer as the Mac app, whatever version of the page keeps the list.
   near.peer=new Peer('perekinapp'+Array.from(crypto.getRandomValues(new Uint8Array(10)),byte=>alphabet[byte%36]).join(''))
   near.peer.on('open',enterNearby)
+  near.peer.on('connection',inboxConnection)
   near.peer.on('disconnected',()=>setTimeout(()=>{if(!near.peer.destroyed&&near.peer.disconnected)near.peer.reconnect()},1500))
   near.peer.on('error',error=>{if(error.type==='peer-unavailable'&&String(error.message).includes(state.lobby))nearLost(near.hub)})
 }
@@ -548,7 +561,7 @@ function nearAnnounce(){
 function offerTo(device){
   const share=state.share
   if(!share||!near.peer||near.asked[device.id]==='asked')return
-  const link=near.peer.connect(device.id,{serialization:'json',metadata:{kind:'offer',name:nearMe().name,file:{name:share.name,size:Number(share.size)},url:share.url+'/view'}})
+  const link=near.peer.connect(device.id,{serialization:'json',metadata:{kind:'offer',name:nearMe().name,file:{name:share.name,size:Number(share.size)},url:share.url+'/view?auto'}})
   near.asked[device.id]='asked';render()
   const settle=answer=>{if(near.asked[device.id]==='asked'){near.asked[device.id]=answer;render()}}
   link.on('data',message=>{if(message?.t==='accepted'||message?.t==='declined'){settle(message.t);link.close()}})
@@ -579,6 +592,142 @@ function drawNearby(share){
     $('nearList').append(row)
   }
 }
+// Receiving from the web version: a web page that picks this Mac in its nearby list sends its files over
+// WebRTC with the web version's protocol. This page takes the bytes and passes them to its own server,
+// which writes them to Downloads.
+const INBOX_HEADER=12,INBOX_FLUSH=8<<20
+const inbox={session:null,items:[]}
+function inboxTell(message){
+  const channel=inbox.session?.conn.dataChannel
+  if(channel?.readyState==='open')channel.send(JSON.stringify(message))
+}
+const local=(path,headers,body)=>fetch(path,{method:'POST',headers,body,cache:'no-store'})
+function inboxConnection(arriving){
+  const asked=arriving.metadata||{},turnAway=()=>arriving.on('open',()=>arriving.close())
+  if(asked.lane!==undefined){
+    // Extra connections that carry file data next to the first one.
+    if(!inbox.session?.accepted||arriving.peer!==inbox.session.conn.peer)return turnAway()
+    return arriving.on('data',data=>{if(typeof data!=='string')inboxData(data,arriving)})
+  }
+  if(asked.lobby||asked.kind==='offer'||inbox.session)return turnAway()
+  const files=asked.files&&Number(asked.files.count)>0?{count:Math.floor(Number(asked.files.count)),
+    name:String(asked.files.name||'').replace(/[\x00-\x1f]/g,'').slice(0,60),size:Math.max(0,Number(asked.files.size)||0)}:null
+  if(!files)return turnAway()
+  const session={conn:arriving,name:String(asked.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),files,accepted:false,open:false}
+  inbox.session=session
+  arriving.on('open',()=>{session.open=true;render()})
+  arriving.on('data',data=>{
+    if(inbox.session!==session||!session.accepted)return
+    if(typeof data==='string')inboxMessage(data);else inboxData(data,arriving)
+  })
+  const closed=()=>{
+    if(inbox.session!==session)return
+    inbox.session=null
+    for(const item of inbox.items)if(item.status==='active')inboxFail(item)
+    render()
+  }
+  arriving.on('close',closed);arriving.on('error',closed)
+}
+function inboxAnswer(accept){
+  const session=inbox.session
+  if(!session||session.accepted)return
+  if(!accept){inbox.session=null;session.conn.close();return render()}
+  session.accepted=true
+  inboxTell({t:'welcome'});inboxTell({t:'hello',name:'Mac (Perekin)',kind:'computer'})
+  render()
+}
+function inboxFail(item){
+  if(item.status!=='active')return
+  item.status='failed';item.runs=null
+  item.chain.catch(()=>{}).then(()=>item.key&&local('/incoming/abort',{'X-Id':item.key}).catch(()=>{}))
+  render()
+}
+function inboxMessage(text){
+  let message
+  try{message=JSON.parse(text)}catch{return}
+  if(!message||typeof message!=='object')return
+  if(message.t==='meta'){
+    const item={id:String(message.id).replace(/[^a-z0-9]/g,'').slice(0,40),seq:Number(message.seq)>>>0,
+      name:String(message.name||'file').slice(0,200),size:Math.max(0,Number(message.size)||0),done:0,stored:0,status:'active',runs:new Map(),key:''}
+    item.chain=local('/incoming/start',{'X-Name':encodeURIComponent(item.name),'X-Size':String(item.size)}).then(async response=>{
+      if(!response.ok)throw Error('start')
+      item.key=await response.text()
+      inboxTell({t:'ready',id:item.id})
+      if(!item.size)inboxFinish(item)
+    }).catch(()=>{inboxFail(item);inboxTell({t:'fail',id:item.id})})
+    inbox.items.unshift(item);inbox.items.length=Math.min(inbox.items.length,4)
+    return render()
+  }
+  const item=inbox.items.find(entry=>entry.id===message.id)
+  if(item&&(message.t==='cancel'||message.t==='fail'))inboxFail(item)
+}
+// A run is a stretch of consecutive bytes that arrived over one connection; it is stored in one request.
+function inboxFlush(item,run){
+  if(!run.bytes)return
+  const blob=new Blob(run.parts),{start,bytes}=run
+  run.parts=[];run.bytes=0
+  item.chain=item.chain.then(async()=>{
+    if(item.status!=='active')return
+    if(!(await local('/incoming/write',{'X-Id':item.key,'X-Position':String(start)},blob)).ok)throw Error('write')
+    item.stored+=bytes
+    inboxTell({t:'ack',id:item.id,stored:item.stored})
+  }).catch(()=>{inboxFail(item);inboxTell({t:'fail',id:item.id})})
+}
+function inboxFinish(item){
+  for(const run of item.runs.values())inboxFlush(item,run)
+  item.chain=item.chain.then(async()=>{
+    if(item.status!=='active')return
+    const response=await local('/incoming/finish',{'X-Id':item.key})
+    if(!response.ok)throw Error('finish')
+    item.saved=(await response.json()).name;item.status='done';item.runs=null
+    inboxTell({t:'done',id:item.id});render()
+  }).catch(()=>{inboxFail(item);inboxTell({t:'fail',id:item.id})})
+}
+function inboxData(data,source){
+  if(!(data instanceof ArrayBuffer)||data.byteLength<=INBOX_HEADER)return
+  const view=new DataView(data),item=inbox.items.find(entry=>entry.seq===view.getUint32(0)&&entry.status==='active')
+  if(!item)return
+  const position=view.getFloat64(4),length=data.byteLength-INBOX_HEADER
+  let run=item.runs.get(source)
+  if(run&&run.bytes&&run.start+run.bytes!==position)inboxFlush(item,run)
+  if(!run){run={start:position,parts:[],bytes:0};item.runs.set(source,run)}
+  if(!run.bytes)run.start=position
+  run.parts.push(new Uint8Array(data,INBOX_HEADER));run.bytes+=length;item.done+=length
+  if(item.done>item.size||position+length>item.size){inboxFail(item);return inboxTell({t:'fail',id:item.id})}
+  if(run.bytes>=INBOX_FLUSH)inboxFlush(item,run)
+  if(item.done===item.size)inboxFinish(item)
+  render()
+}
+function drawInbox(){
+  const session=inbox.session,asking=!!session&&session.open&&!session.accepted
+  $('inbox').hidden=!asking&&!inbox.items.length
+  $('inboxAsk').hidden=!asking
+  if(asking){
+    const {files}=session,name=session.name||t('Device'),size=sizeLabel(files.size)
+    $('inboxAskText').textContent=files.count===1?t('{name} wants to send “{file}” ({size}) to this Mac',{name,file:files.name,size})
+      :t('{name} wants to send {n} files ({size}) to this Mac',{name,n:files.count,size})
+  }
+  const signature=lang+JSON.stringify(inbox.items.map(item=>[item.id,item.status,item.size?Math.floor(item.done/item.size*100):100,item.saved]))
+  if($('inboxList').dataset.signature===signature)return
+  $('inboxList').dataset.signature=signature;$('inboxList').textContent=''
+  for(const item of inbox.items){
+    const row=document.createElement('li'),name=document.createElement('span'),note=document.createElement('span')
+    name.className='near-name';name.textContent=item.saved||item.name
+    note.className='near-note'+(item.status==='done'?' ok':'')
+    note.textContent=item.status==='done'?t('Saved to Downloads'):item.status==='failed'?t('Not received')
+      :t('Receiving {pct}%',{pct:item.size?Math.floor(item.done/item.size*100):100})
+    row.append(name,note)
+    if(item.status==='done'){
+      const button=document.createElement('button')
+      button.type='button';button.className='btn';button.textContent=t('Show in Finder')
+      button.onclick=()=>local('/incoming/reveal',{'X-Name':encodeURIComponent(item.saved)}).catch(()=>{})
+      row.append(button)
+    }
+    $('inboxList').append(row)
+  }
+}
+$('inboxAccept').onclick=()=>inboxAnswer(true)
+$('inboxDecline').onclick=()=>inboxAnswer(false)
 // PeerJS comes from a CDN; without internet the nearby list simply stays hidden and the QR code still works.
 const peerScript=document.createElement('script')
 peerScript.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'

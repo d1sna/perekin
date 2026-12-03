@@ -53,7 +53,8 @@ This creates `dist/Perekin.app`; move it to Applications and open it once. Build
 
 - The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
 - To send a file: drop it on the window or on the Dock icon, or choose **Share → Perekin** in Finder's context menu. The file is shared straight from disk.
-- Devices on the same network that have the web version open appear under the QR code. **Send** asks such a device whether it wants the file; when its user agrees, it downloads the file straight from the Mac, at the speed of the local network and without scanning anything.
+- Devices on the same network that have the web version open appear under the QR code. **Send** asks such a device whether it wants the file; when its user agrees, a tab opens there, the download starts by itself straight from the Mac at the speed of the local network, and the tab closes.
+- The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they arrive over the web version's WebRTC channel and are saved to Downloads.
 - The app switches its Share menu item on when it starts. If Perekin is still missing from the menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 
 The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
@@ -78,7 +79,7 @@ The link accepts one upload and must be used within five minutes. A canceled or 
 
 ### Nearby devices
 
-To find devices nearby, the local app does what the web version does: the server asks a public service (Cloudflare, with ipify as a fallback) for the network's public IPv4 address, and the page joins the PeerJS room named after a hash of it, loading the PeerJS library from a CDN. This is the only part of the local app that uses the internet; without it the list stays hidden and everything else works as before. The app appears to others as "Mac (Perekin)". An offer carries the file name, its size and the local download link, and the receiving page only accepts links that point into a private network.
+To find devices nearby, the local app does what the web version does: the server asks a public service (Cloudflare, with ipify as a fallback) for the network's public IPv4 address, and the page joins the PeerJS room named after a hash of it, loading the PeerJS library from a CDN. This is the only part of the local app that uses the internet; without it the list stays hidden and everything else works as before. The app appears to others as "Mac (Perekin)". An offer carries the file name, its size and the local download link, and the receiving page only accepts links that point into a private network. The download has to go through a separate tab because a page served over HTTPS may not fetch from a plain HTTP address in the local network.
 
 ### Network and security
 

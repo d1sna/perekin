@@ -137,6 +137,12 @@ if(mode==='download'){
   const {name,size}=document.documentElement.dataset
   ui.file={name:decodeURIComponent(name),size:Number(decodeURIComponent(size))}
   $('download').href=location.pathname.replace(/\/view$/,'')
+  // Opened from an offer the person already agreed to: start at once and close the tab that was opened for it.
+  if(location.search==='?auto')addEventListener('load',()=>{
+    ui.started=true
+    $('download').click()
+    setTimeout(()=>window.close(),3000)
+  })
 }
 function render(){
   document.documentElement.lang=lang

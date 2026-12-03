@@ -123,4 +123,68 @@ async function remote(req,res,origin) {
     try{await handle?.close()}finally{clean(dir)}
   }
 }
-module.exports={snapshot,sendPage,start,cancel,reveal,remote}
+// Files that the app's own page receives from a web page arrive here in pieces: the page gets the bytes
+// over WebRTC and hands them to the server, which is the part that can write to Downloads.
+const arrivals=new Map()
+async function body(req,limit) {
+  const chunks=[]
+  let size=0
+  for await(const chunk of req){
+    size+=chunk.length
+    if(size>limit)throw Error('too large')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+async function dropArrival(id) {
+  const arrival=arrivals.get(id)
+  if(!arrival)return
+  arrivals.delete(id)
+  try{await arrival.handle.close()}catch{}
+  clean(arrival.dir)
+}
+async function incoming(req,res) {
+  const id=String(req.headers['x-id']||'')
+  if(req.url==='/incoming/start'){
+    const raw=req.headers['x-size']
+    if(!/^\d+$/.test(raw||'')||arrivals.size>=8)return res.writeHead(400).end()
+    const size=Number(raw)
+    await mkdir(downloads,{recursive:true})
+    const disk=await statfs(downloads,{bigint:true})
+    if(disk.bavail*disk.bsize < BigInt(size))return res.writeHead(507).end()
+    const dir=await mkdtemp(join(downloads,'.perekin-incoming-'))
+    partials.add(dir)
+    const path=join(dir,'partial')
+    const key=randomBytes(16).toString('hex')
+    arrivals.set(key,{dir,path,size,name:safeName(req.headers['x-name']),handle:await open(path,'wx+',0o600)})
+    return res.writeHead(200,{'Content-Type':'text/plain'}).end(key)
+  }
+  if(req.url==='/incoming/reveal'){
+    // Only a name inside Downloads is accepted, never a path.
+    const name=basename(decodeURIComponent(req.headers['x-name']||''))
+    if(!name)return res.writeHead(400).end()
+    execFile('/usr/bin/open',['-R',join(downloads,name)],()=>{})
+    return res.writeHead(204).end()
+  }
+  const arrival=arrivals.get(id)
+  if(!arrival)return res.writeHead(404).end()
+  if(req.url==='/incoming/write'){
+    const position=Number(req.headers['x-position'])
+    const data=await body(req,32*1024*1024)
+    if(!Number.isSafeInteger(position)||position<0||position+data.length>arrival.size)return res.writeHead(400).end()
+    await arrival.handle.write(data,0,data.length,position)
+    return res.writeHead(204).end()
+  }
+  if(req.url==='/incoming/finish'){
+    const stat=await arrival.handle.stat()
+    if(stat.size!==arrival.size){await dropArrival(id);return res.writeHead(400).end()}
+    await arrival.handle.sync()
+    await arrival.handle.close()
+    arrivals.delete(id)
+    try{return json(res,{name:publish(arrival.path,arrival.name)})}
+    finally{clean(arrival.dir)}
+  }
+  if(req.url==='/incoming/abort'){await dropArrival(id);return res.writeHead(204).end()}
+  return res.writeHead(404).end()
+}
+module.exports={snapshot,sendPage,start,cancel,reveal,remote,incoming}

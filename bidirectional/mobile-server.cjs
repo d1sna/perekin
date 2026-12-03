@@ -115,7 +115,7 @@ function counted(share, offset) {
 const lan = server(async (req,res) => {
   if (req.url.startsWith('/r/')) return receive.remote(req,res,lanOrigin())
   const share = current
-  if (share && req.method === 'GET' && req.url === share.path+'/view') {
+  if (share && req.method === 'GET' && (req.url === share.path+'/view' || req.url === share.path+'/view?auto')) {
     share.opened = true
     return receive.sendPage(res,200,'download',{name:basename(share.filename),size:String(share.stat.size)})
   }
@@ -293,6 +293,7 @@ const ui = server(async (req,res) => {
   if(req.url==='/receive/start') return receive.start(res,lanOrigin(),qrSvg)
   if(req.url==='/receive/cancel') return receive.cancel(res)
   if(req.url==='/receive/reveal') return receive.reveal(res)
+  if(req.url.startsWith('/incoming/')) return receive.incoming(req,res)
   if(req.url.startsWith('/drop/')) return drop(req,res)
   if(req.url==='/cancel') { revoke(); return res.writeHead(204).end() }
   if(req.url!=='/share') return res.writeHead(404).end()

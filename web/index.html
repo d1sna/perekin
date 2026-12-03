@@ -137,7 +137,7 @@ button.item .btn.small{color:var(--accent)}
   <h2 class="lead" id="offerTitle"></h2>
   <div class="item"><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="offerName"></p><p class="item-meta" id="offerSize"></p></div></div>
   <p class="hint" data-t="It downloads straight from that device over the local network. Accept only if you expect it."></p>
-  <div class="actions"><button type="button" class="btn" id="declineOffer" data-t="Decline"></button><a class="btn primary" id="offerLink" target="_blank" rel="noopener" data-t="Download"></a></div>
+  <div class="actions"><button type="button" class="btn" id="declineOffer" data-t="Decline"></button><button type="button" class="btn primary" id="offerLink" data-t="Download"></button></div>
 </section>
 
 <section class="view" id="begin" hidden>
@@ -416,7 +416,7 @@ function attach(connection){
 }
 // The Mac app can offer a file it is sharing: the page shows the offer and, if the person agrees,
 // opens the app's own download page, so the file comes straight from that Mac over the local network.
-const localLink=/^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:\d{2,5}\/f\/[A-Za-z0-9_-]{20,64}\/view$/
+const localLink=/^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:\d{2,5}\/f\/[A-Za-z0-9_-]{20,64}\/view(\?auto)?$/
 function offered(connection){
   const asked=connection.metadata||{},url=String(asked.url||'')
   // Only links into the local network are shown; a busy page turns the offer away.
@@ -855,7 +855,6 @@ function draw(){
   if(phase==='waiting'&&offer&&!request){
     $('offerTitle').textContent=t('{name} wants to send you a file',{name:offer.name||t('Device')})
     $('offerName').textContent=offer.file;$('offerSize').textContent=sizeLabel(offer.size)
-    $('offerLink').href=offer.url
   }
   const idle=phase==='waiting'&&!request&&!offer,staging=staged.length>0
   $('begin').hidden=!idle||staging||showInvite
@@ -878,7 +877,7 @@ function draw(){
     $('inviteHint').textContent=t(staging?'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Scan the code with its camera or send it the link. Keep this page open.')
     $('hideInvite').hidden=staging
     $('inviteNotice').hidden=!notice;$('inviteNotice').textContent=notice?t(notice):''
-    const devices=nearby.filter(entry=>entry.role!=='app')
+    const devices=nearby
     $('nearby').hidden=!lobbyId||!staging;$('nearbyEmpty').hidden=devices.length>0
     const signature=lang+JSON.stringify(devices)
     if($('nearbyList').dataset.signature!==signature){
@@ -940,7 +939,12 @@ $('reconnect').onclick=reconnect
 $('acceptRequest').onclick=()=>{if(request&&conn===request.connection)accept(request.connection)}
 $('declineRequest').onclick=decline
 $('declineOffer').onclick=()=>answerOffer('declined')
-$('offerLink').onclick=()=>answerOffer('accepted')
+$('offerLink').onclick=()=>{
+  // The download page is opened by script so that it can close itself once the download has started.
+  const url=offer?.url
+  if(url&&!window.open(url,'_blank'))location.href=url
+  answerOffer('accepted')
+}
 $('cancelConnect').onclick=()=>{if(phase==='connecting'){dropConnection();phase='waiting';render()}}
 $('restart').onclick=()=>{location.href=location.pathname}
 const card=document.querySelector('.card')
