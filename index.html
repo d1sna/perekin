@@ -3,6 +3,8 @@
 <meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b1017" media="(prefers-color-scheme:dark)">
 <meta name="description" content="Send files directly between two devices from the browser.">
 <title>Perekin</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%22.1%22%20y1%3D%220%22%20x2%3D%22.9%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233fb0ff%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232f6bf2%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235a3fe0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225.5%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2217.6%22%20r%3D%222.1%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M5.6%2013.4Q7.6%207.2%2011.6%206.3%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%220.01%203.3%22%20opacity%3D%22.8%22/%3E%3Crect%20x%3D%2213%22%20y%3D%223.6%22%20width%3D%226.2%22%20height%3D%227.8%22%20rx%3D%221.4%22%20transform%3D%22rotate%2826%2016.1%207.5%29%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2217.6%22%20r%3D%221.7%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.7%22/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;--bg:#eef2f9;--glow:#d9e6ff;--card:#fff;--raised:#fff;--text:#101a2c;--muted:#5d6b80;--line:#e1e7f0;--soft:#f3f6fb;--accent:#1f6feb;--accent-hover:#195fd0;--accent-ink:#fff;--accent-soft:#e8f0ff;--ok:#0c7f57;--ok-soft:#e2f6ed;--warn:#a55208;--warn-soft:#fdf1dd;--danger:#c33535;--danger-soft:#fdecec;--shadow:0 1px 2px #1b2b4a0d,0 16px 48px #1b2b4a1c}
@@ -46,6 +48,7 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 
 .dropzone{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:168px;padding:22px 18px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:20px;background:var(--soft);transition:background .15s,border-color .15s}
 .dropzone.tall{flex:1}
+#begin .dropzone{min-height:200px}
 .dropzone:hover,.dropzone:active,.card.dragging .dropzone{background:var(--accent-soft);border-color:var(--accent)}
 .dropzone .badge{width:56px;height:56px;background:var(--raised);box-shadow:0 1px 3px #0000001a}
 .dropzone .badge svg{width:24px;height:24px}
@@ -119,6 +122,13 @@ button.item .btn.small{color:var(--accent)}
 </header>
 <input id="picker" type="file" multiple hidden>
 
+<div class="item" id="stagedRow" hidden><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="stagedName"></p><p class="item-meta" id="stagedSize"></p></div><span class="item-action"><button type="button" class="btn icon" id="clearStaged" data-t-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+<div class="nearby" id="nearby" hidden>
+    <p class="section-title" id="nearbyTitle"></p>
+    <ul class="list" id="nearbyList"></ul>
+    <p class="hint" id="nearbyEmpty" data-t="Open Perekin on another device in this network and it will appear here."></p>
+  </div>
+
 <section class="view" id="busy" hidden>
   <span class="badge spin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></span>
   <h2 class="lead" id="busyTitle"></h2>
@@ -148,15 +158,11 @@ button.item .btn.small{color:var(--accent)}
   </button>
   <p class="hint" data-t="Waiting for a file? Keep this page open: the sender will see this device nearby."></p>
   <div class="actions"><button type="button" class="btn" id="showInvite" data-t="Show a QR code to receive"></button></div>
+  <div class="actions" id="pushRow" hidden><button type="button" class="btn" id="enablePush"></button></div>
+  <p class="hint" id="pushNote" hidden></p>
 </section>
 
 <section class="view" id="invite" hidden>
-  <div class="item" id="stagedRow" hidden><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="stagedName"></p><p class="item-meta" id="stagedSize"></p></div><span class="item-action"><button type="button" class="btn icon" id="clearStaged" data-t-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
-  <div class="nearby" id="nearby" hidden>
-    <p class="section-title" data-t="Devices nearby"></p>
-    <ul class="list" id="nearbyList"></ul>
-    <p class="hint" id="nearbyEmpty" data-t="Open Perekin on another device in this network and it will appear here."></p>
-  </div>
   <div class="qr" id="qr" role="img" data-t-label="QR code"></div>
   <h2 class="lead" id="inviteTitle"></h2>
   <p class="hint" id="inviteHint"></p>
@@ -214,10 +220,13 @@ const ru={
   'They will be sent to the other device.':'Они отправятся на второе устройство.','Drop the files to send them':'Отпустите файлы, чтобы отправить',
   'Files go directly between the two devices and are not stored on a server.':'Файлы идут напрямую между двумя устройствами и не хранятся на сервере.',
   'Start a new session':'Начать новый сеанс',
-  'Devices nearby':'Отправить устройству рядом','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
+  'Devices nearby':'Устройства рядом','Send to a device nearby':'Отправить устройству рядом','Connect':'Подключиться','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
   'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
-  'Show a QR code to receive':'Показать QR-код для приёма','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
+  'Show a QR code to receive':'Показать QR-код для приёма',
+  'Get notifications from the Mac':'Получать уведомления от Mac','Turning notifications on…':'Включаем уведомления…',
+  'Notifications from the Mac are on: it can call this device even when the site is closed.':'Уведомления от Mac включены: он сможет позвать это устройство, даже когда сайт закрыт.',
+  'Could not turn notifications on. Allow them for this site and try again.':'Не удалось включить уведомления. Разрешите их для этого сайта и попробуйте снова.','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
   '“{file}” ({size})':'«{file}» ({size})','{n} files ({size})':'файлы: {n} шт. ({size})','Waiting for {name} to accept the files…':'Ждём, пока {name} примет файлы…','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
   'Waiting for {name} to accept…':'Ждём, пока {name} примет запрос…','{name} wants to connect':'{name} хочет подключиться',
   'Accept only if you know this device. It is on the same network as you.':'Принимайте, только если знаете это устройство. Оно в той же сети, что и вы.',
@@ -482,9 +491,18 @@ function tabNumber(){
 let myTab=tabNumber(),kicks=0
 const BEAT=10000,SILENT=35000 // Every page reports regularly; one that stays silent is dropped from the list.
 let heard=0
-const me=()=>({id:peer.id,name:myName,kind:myKind,tab:myTab})
+// A browser keeps one number for good; the Mac app uses it to recognise a device it may notify.
+function deviceNumber(){
+  try{
+    let saved=localStorage.getItem('perekin-device')
+    if(!/^[a-z0-9]{16}$/.test(saved||'')){saved=randomId().slice(0,16);localStorage.setItem('perekin-device',saved)}
+    return saved
+  }catch{return randomId().slice(0,16)}
+}
+const myDevice=deviceNumber()
+const me=()=>({id:peer.id,name:myName,kind:myKind,tab:myTab,device:myDevice})
 function listed(entry){
-  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:''}:null
+  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:''}:null
 }
 async function enterLobby(){
   if(invited||lobbyPeer||hub||!peer||peer.destroyed)return
@@ -561,6 +579,41 @@ setInterval(()=>{
     hub.send(me())
   }
 },BEAT)
+
+// Notifications: this device subscribes to push messages signed by one Mac's key and hands the subscription
+// to that Mac's app, which can then call the device while the site is closed.
+let pushState=''
+try{if(localStorage.getItem('perekin-push-key')&&window.Notification?.permission==='granted')pushState='on'}catch{}
+navigator.serviceWorker?.register('sw.js').catch(()=>{})
+async function enablePush(){
+  const app=nearby.find(entry=>entry.role==='app')
+  if(!app||pushState==='working')return
+  pushState='working';render()
+  let link
+  try{
+    if(await Notification.requestPermission()!=='granted')throw Error('denied')
+    const registration=await navigator.serviceWorker.ready
+    link=peer.connect(app.id,{serialization:'json',metadata:{kind:'pair'}})
+    const answer=type=>new Promise((resolve,reject)=>{
+      link.on('data',message=>{if(message?.t===type)resolve(message)})
+      link.on('close',()=>reject(Error('closed')));link.on('error',reject)
+      setTimeout(()=>reject(Error('timeout')),15000)
+    })
+    const {key}=await answer('key')
+    // A subscription works for one sender key only; one made for another Mac is replaced.
+    let subscription=await registration.pushManager.getSubscription()
+    if(subscription&&localStorage.getItem('perekin-push-key')!==key){await subscription.unsubscribe();subscription=null}
+    subscription=subscription||await registration.pushManager.subscribe({userVisibleOnly:true,
+      applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),character=>character.charCodeAt(0))})
+    const saved=answer('saved')
+    link.send({t:'subscription',device:myDevice,name:myName,kind:myKind,subscription:subscription.toJSON()})
+    await saved
+    localStorage.setItem('perekin-push-key',key)
+    pushState='on'
+  }catch{pushState='failed'}
+  link?.close()
+  render()
+}
 
 // Tells whether the browsers found a path inside the local network, across the internet or via a relay.
 async function detectRoute(connection){
@@ -889,7 +942,18 @@ function draw(){
     $('offerName').textContent=offer.file;$('offerSize').textContent=sizeLabel(offer.size)
   }
   const idle=phase==='waiting'&&!request&&!offer,staging=staged.length>0
+  $('stagedRow').hidden=!idle||!staging
+  $('nearby').hidden=!idle||!lobbyId
+  $('nearbyTitle').textContent=t(staging?'Send to a device nearby':'Devices nearby')
   $('begin').hidden=!idle||staging||showInvite
+  // Notifications are offered when a Mac running the app is nearby and this browser can receive them.
+  const app=nearby.find(entry=>entry.role==='app'),able='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window
+  $('pushRow').hidden=!able||!app||pushState==='on'
+  $('enablePush').disabled=pushState==='working'
+  $('enablePush').textContent=t(pushState==='working'?'Turning notifications on…':'Get notifications from the Mac')
+  $('pushNote').hidden=pushState!=='on'&&pushState!=='failed'
+  $('pushNote').textContent=pushState==='on'?t('Notifications from the Mac are on: it can call this device even when the site is closed.')
+    :pushState==='failed'?t('Could not turn notifications on. Allow them for this site and try again.'):''
   $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
   $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
@@ -900,7 +964,6 @@ function draw(){
       :t('{name} wants to connect',{name:request.name||t('Device')})
   }
   if(phase==='waiting'){
-    $('stagedRow').hidden=!staging
     if(staging){
       $('stagedName').textContent=staged.length===1?staged[0].name:t('{n} files',{n:staged.length})
       $('stagedSize').textContent=sizeLabel(staged.reduce((sum,file)=>sum+file.size,0))
@@ -910,8 +973,8 @@ function draw(){
     $('hideInvite').hidden=staging
     $('inviteNotice').hidden=!notice;$('inviteNotice').textContent=notice?t(notice):''
     const devices=nearby
-    $('nearby').hidden=!lobbyId||!staging;$('nearbyEmpty').hidden=devices.length>0
-    const signature=lang+JSON.stringify(devices)
+    $('nearbyEmpty').hidden=devices.length>0
+    const signature=lang+staging+JSON.stringify(devices)
     if($('nearbyList').dataset.signature!==signature){
       $('nearbyList').dataset.signature=signature;$('nearbyList').textContent=''
       for(const device of devices){
@@ -919,7 +982,7 @@ function draw(){
         button.type='button';button.className='item'
         button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span></span><span class="btn small"></span>'
         button.querySelector('.item-name').textContent=device.name||t('Device')
-        button.querySelector('.btn').textContent=t('Send')
+        button.querySelector('.btn').textContent=t(staging?'Send':'Connect')
         button.onclick=()=>connectTo(device)
         row.append(button);$('nearbyList').append(row)
       }
@@ -951,6 +1014,7 @@ function draw(){
 function render(){if(!frame)frame=requestAnimationFrame(draw)}
 
 $('pick').onclick=$('pickFirst').onclick=()=>$('picker').click()
+$('enablePush').onclick=enablePush
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
 $('clearStaged').onclick=()=>{staged=[];notice='';render()}
