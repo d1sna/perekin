@@ -266,7 +266,7 @@ async function findLobby() {
   if (!address) try {
     address = (await (await fetch('https://api.ipify.org?format=json', {signal:AbortSignal.timeout(5000)})).json()).ip || ''
   } catch {}
-  lobby = address ? 'perekin-nearby-' + require('node:crypto').createHash('sha256').update('perekin nearby ' + address).digest('hex').slice(0, 24) : ''
+  lobby = address ? 'perekin-lobby2-' + require('node:crypto').createHash('sha256').update('perekin nearby ' + address).digest('hex').slice(0, 24) : ''
 }
 findLobby()
 setInterval(findLobby, 10 * 60 * 1000).unref()

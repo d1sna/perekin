@@ -497,10 +497,21 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
 // Nearby devices: pages of the web version that are open on this network. This page joins the same
 // PeerJS room as they do and can offer them the shared file; they then download it straight from this Mac.
 const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:''}
-const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer'})
+// A page keeps one number across reloads, so a reloaded page replaces its entry in the list instead of adding one.
+function nearTab(){
+  const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>'abcdefghijklmnopqrstuvwxyz0123456789'[byte%36]).join('')
+  try{
+    let saved=sessionStorage.getItem('perekin-tab')
+    if(!/^[a-z0-9]{16}$/.test(saved||'')){saved=fresh();sessionStorage.setItem('perekin-tab',saved)}
+    return saved
+  }catch{return fresh()}
+}
+const NEAR_BEAT=10000,NEAR_SILENT=35000
+near.tab=nearTab();near.heard=0
+const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer',tab:near.tab})
 function nearListed(entry){
   return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:String(entry.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),
-    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':''}:null
+    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:''}:null
 }
 function startNearby(){
   if(!window.Peer||!window.RTCPeerConnection||near.peer||!state.lobby)return
@@ -522,7 +533,10 @@ function enterNearby(){
       member.on('data',data=>{
         const entry=nearListed(data)
         if(!entry||(near.members.size>=24&&!near.members.has(member)))return member.close()
-        near.members.set(member,entry);nearAnnounce()
+        for(const [other,known] of near.members)if(other!==member&&entry.tab&&known.tab===entry.tab){near.members.delete(other);other.close()}
+        const fresh=!near.members.has(member)||JSON.stringify({...near.members.get(member),seen:0})!==JSON.stringify({...entry,seen:0})
+        near.members.set(member,{...entry,seen:Date.now()})
+        if(fresh)nearAnnounce()
       })
       const gone=()=>{if(near.members.delete(member))nearAnnounce()}
       member.on('close',gone);member.on('error',gone)
@@ -536,8 +550,8 @@ function enterNearby(){
       candidate.destroy();near.lobbyPeer=null
       const link=near.peer.connect(room,{serialization:'json',metadata:{lobby:true}})
       near.hub=link
-      link.on('open',()=>link.send(nearMe()))
-      link.on('data',list=>{near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id).slice(0,24);render()})
+      link.on('open',()=>{near.heard=Date.now();link.send(nearMe())})
+      link.on('data',list=>{near.heard=Date.now();near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id&&entry.tab!==near.tab).slice(0,24);render()})
       link.on('close',()=>nearLost(link));link.on('error',()=>nearLost(link))
       setTimeout(()=>{if(near.hub===link&&!link.open){link.close();nearLost(link)}},15000)
     }else if(['network','server-error','socket-error','socket-closed'].includes(error.type)){
@@ -553,10 +567,21 @@ function nearLost(link){
 }
 function nearAnnounce(){
   if(!near.lobbyPeer?.open)return
-  const all=[nearMe(),...near.members.values()]
+  const all=[nearMe(),...[...near.members.values()].map(({seen,...entry})=>entry)]
   for(const member of near.members.keys())if(member.open)member.send(all)
   near.list=all.filter(entry=>entry.id!==near.peer.id);render()
 }
+// The heartbeat: members report to the hub, the hub drops the silent ones and answers everyone with the list,
+// and a member that stops hearing the hub looks for a new one.
+setInterval(()=>{
+  if(near.lobbyPeer?.open){
+    for(const [member,entry] of near.members)if(Date.now()-entry.seen>NEAR_SILENT){near.members.delete(member);member.close()}
+    nearAnnounce()
+  }else if(near.hub?.open){
+    if(Date.now()-near.heard>NEAR_SILENT){const link=near.hub;link.close();return nearLost(link)}
+    near.hub.send(nearMe())
+  }
+},NEAR_BEAT)
 // Asks a nearby page whether its user wants the shared file; the page answers and downloads it by the link.
 function offerTo(device){
   const share=state.share

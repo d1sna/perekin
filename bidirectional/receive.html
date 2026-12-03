@@ -102,7 +102,7 @@ const ru={
   'It will be saved to Downloads on the Mac.':'Он сохранится в «Загрузки» на Mac.',
   'Choose another file':'Выбрать другой файл','Cancel':'Отменить','Download':'Скачать',
   'Sent {pct}%':'Отправлено {pct} %','Saving on the Mac…':'Сохраняем на Mac…',
-  'The download has started. Check the browser downloads for progress.':'Скачивание началось. Ход виден в загрузках браузера.',
+  'The download has started. Check the browser downloads for progress.':'Скачивание началось. Ход виден в загрузках браузера.','Did not start? Tap Download.':'Не началось? Нажмите «Скачать».',
   'File sent':'Файл отправлен','Saved to Downloads on the Mac as “{name}”.':'Сохранён в «Загрузки» на Mac как «{name}».',
   'Could not send the file':'Не удалось отправить файл','Not enough space on the Mac.':'На Mac недостаточно места.',
   'Open a new QR code on the Mac and try again.':'Откройте новый QR-код на Mac и попробуйте снова.',
@@ -137,11 +137,17 @@ if(mode==='download'){
   const {name,size}=document.documentElement.dataset
   ui.file={name:decodeURIComponent(name),size:Number(decodeURIComponent(size))}
   $('download').href=location.pathname.replace(/\/view$/,'')
-  // Opened from an offer the person already agreed to: start at once and close the tab that was opened for it.
-  if(location.search==='?auto')addEventListener('load',()=>{
-    ui.started=true
+  // Opening this page already is the request for the file (a scanned code or an accepted offer), so the
+  // download starts by itself. The button comes back a moment later in case the browser held the download.
+  addEventListener('load',()=>{
+    ui.hold=true
     $('download').click()
-    setTimeout(()=>window.close(),3000)
+    setTimeout(()=>{ui.hold=false;render()},4000)
+    // A tab opened for an accepted offer has nothing more to show: close it, or go back if it replaced a page.
+    if(location.search==='?auto')setTimeout(()=>{
+      window.close()
+      setTimeout(()=>{if(history.length>1)history.back()},400)
+    },2500)
   })
 }
 function render(){
@@ -157,12 +163,12 @@ function render(){
   if(file){$('name').textContent=file.name;$('size').textContent=sizeLabel(file.size)}
   $('send').hidden=$('change').hidden=step!=='chosen'
   $('abort').hidden=$('transfer').hidden=step!=='sending'
-  $('download').hidden=step!=='download'
+  $('download').hidden=step!=='download'||!!ui.hold
   if(step==='sending'){
     $('bar').firstElementChild.style.width=ui.pct+'%';$('bar').setAttribute('aria-valuenow',ui.pct)
     $('percent').textContent=ui.pct===100?t('Saving on the Mac…'):t('Sent {pct}%',{pct:ui.pct})
   }
-  $('note').textContent=step==='download'&&ui.started?t('The download has started. Check the browser downloads for progress.'):''
+  $('note').textContent=step==='download'&&ui.started?t('The download has started. Check the browser downloads for progress.')+(ui.hold?'':' '+t('Did not start? Tap Download.')):''
   if(step==='result'){
     const {kind,title,info,vars}=ui.result
     $('resultBadge').className='badge '+kind;$('resultBadge').innerHTML=icons[kind]
