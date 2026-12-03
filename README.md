@@ -37,19 +37,19 @@ Open the `127.0.0.1` address printed in the terminal in a browser on the Mac. Bo
 
 ### Mac app
 
-To start the local app from the Dock instead of a terminal, build it once:
+To use the local app without a terminal or a browser, build it once:
 
 ```sh
 npm run build:app
 ```
 
-This creates `dist/AnyDrop.app`; move it to Applications. It uses the Node.js already installed on the Mac.
+This creates `dist/AnyDrop.app`; move it to Applications and open it once. Building needs the Xcode Command Line Tools (`xcode-select --install`); the app uses the Node.js already installed on the Mac.
 
-- Opening the app starts the server at http://127.0.0.1:43128/ and shows the page (in its own window if Google Chrome is installed, otherwise in the default browser).
-- Dropping a file on the app icon shares that file straight from disk and shows its QR code.
-- The app stays in the Dock while the server is running; quitting it stops the server.
+- The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
+- To send a file: drop it on the window or on the Dock icon, or choose **Share → AnyDrop** in Finder's context menu. The file is shared straight from disk.
+- If AnyDrop is missing from the Share menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 
-The app is not signed with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch. Rebuild it after changing the server or the pages: it carries its own copy of them.
+The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
 
 ### Mac to phone
 

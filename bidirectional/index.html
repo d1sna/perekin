@@ -86,6 +86,12 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 .panel>section>.actions{margin-top:6px}
 .foot{font-size:13px;color:var(--muted);text-align:center}
 @media(max-width:420px){body{padding:12px}.card{padding:18px;border-radius:22px;min-height:620px}}
+/* Inside the Mac app the card is the whole window: no page around it, room for the window buttons on top. */
+html.app{-webkit-user-select:none;user-select:none;cursor:default}
+html.app body{display:block;padding:0;background:var(--card)}
+html.app .card{width:100%;min-height:100vh;padding:46px 22px 20px;border:0;border-radius:0;box-shadow:none}
+html.app .card.dragging{box-shadow:inset 0 0 0 3px var(--accent)}
+html.app button{cursor:default}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main class="card">
@@ -188,6 +194,9 @@ const icons={
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
 }
 const $=id=>document.getElementById(id)
+// The Mac app shows this page in its own window and handles file drops and the clipboard natively.
+const nativeApp=navigator.userAgent.includes('AnyDropApp')?window.webkit?.messageHandlers?.anydrop:null
+if(nativeApp)document.documentElement.classList.add('app')
 const langKey='anydrop-language'
 function initialLanguage(){
   try{const saved=localStorage.getItem(langKey);if(saved==='ru'||saved==='en')return saved}catch{}
@@ -414,7 +423,8 @@ for(const type of ['dragenter','dragover','dragleave','drop']){
 
 async function copyLink(which,link){
   try{
-    await navigator.clipboard.writeText(link)
+    if(nativeApp)nativeApp.postMessage({copy:link})
+    else await navigator.clipboard.writeText(link)
     copied[which]=true;render()
     setTimeout(()=>{copied[which]=false;render()},2000)
   }catch{say('Could not copy the link.')}
@@ -446,5 +456,7 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
   try{localStorage.setItem(langKey,lang)}catch{}
   render()
 }
+// Called by the Mac app after it shared a file dropped on its window or icon, or sent from the Share menu.
+window.anydropShared=()=>{card.classList.remove('dragging');tabName='send';notice=null;render();refresh()}
 render();refresh()
 </script></body></html>

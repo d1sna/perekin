@@ -291,6 +291,11 @@ const ui = server(async (req,res) => {
     res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(shareState(current)))
   } finally { busy = false }
 })
+// Started by the Mac app: stop with it even if the app is killed and cannot stop the server itself.
+if (process.env.EXIT_WITH_PARENT) {
+  const parent = process.ppid
+  setInterval(() => { if (process.ppid !== parent) process.exit(0) }, 2000).unref()
+}
 lan.requestTimeout = 0
 ui.requestTimeout = 0 // Uploads use an inactivity timeout instead of a total duration limit.
 lan.listen(0,ip,() => ui.listen(uiPort,'127.0.0.1',() => {

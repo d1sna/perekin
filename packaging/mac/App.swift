@@ -1,0 +1,237 @@
+// AnyDrop for Mac: a small window around the local server's page.
+// It starts the Node.js server, shows the page without browser chrome, shares files dropped on the
+// window or the Dock icon straight from disk, and accepts files from the Share menu extension.
+import Cocoa
+import WebKit
+
+let port = 43128
+let origin = "http://127.0.0.1:\(port)"
+
+/// Web view that hands dropped files to the app, so they are shared by path instead of being copied through the page.
+final class PageView: WKWebView {
+  var onFiles: (([URL]) -> Void)?
+
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+    if let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !urls.isEmpty {
+      onFiles?(urls)
+      return true
+    }
+    return super.performDragOperation(sender)
+  }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
+  private var window: NSWindow!
+  private var page: PageView!
+  private var server: Process?
+  private var ready = false
+  private var pending: [String] = []
+  private let stateFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/AnyDrop")
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    buildMenu()
+    buildWindow()
+    startServer()
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    showWindow()
+    return true
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    server?.terminate()
+  }
+
+  /// Files dropped on the Dock icon arrive as file URLs, files from the Share menu as anydrop://share?path=…
+  func application(_ application: NSApplication, open urls: [URL]) {
+    for url in urls {
+      if url.isFileURL { share(url.path); return }
+      if url.scheme == "anydrop", url.host == "share",
+         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value {
+        share(path)
+        return
+      }
+    }
+  }
+
+  // MARK: Window
+
+  private func buildWindow() {
+    let configuration = WKWebViewConfiguration()
+    configuration.applicationNameForUserAgent = "AnyDropApp"
+    configuration.userContentController.add(self, name: "anydrop")
+    page = PageView(frame: NSRect(x: 0, y: 0, width: 440, height: 700), configuration: configuration)
+    page.setValue(false, forKey: "drawsBackground")
+    page.onFiles = { [weak self] urls in self?.share(urls[0].path) }
+
+    window = NSWindow(contentRect: page.frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+    window.title = "AnyDrop"
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.isReleasedWhenClosed = false
+    // Matches the card color of the page in both appearances, so there is no flash while it loads.
+    window.backgroundColor = NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(srgbRed: 0x15 / 255, green: 0x1c / 255, blue: 0x27 / 255, alpha: 1) : .white
+    }
+    window.contentView = page
+    window.center()
+    window.setFrameAutosaveName("AnyDropWindow")
+  }
+
+  private func showWindow() {
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  private func buildMenu() {
+    let main = NSMenu()
+    let app = NSMenu()
+    app.addItem(withTitle: "About AnyDrop", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    app.addItem(.separator())
+    app.addItem(withTitle: "Hide AnyDrop", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    app.addItem(withTitle: "Quit AnyDrop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    let windowMenu = NSMenu(title: "Window")
+    windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+    for menu in [app, edit, windowMenu] {
+      let item = NSMenuItem()
+      item.submenu = menu
+      main.addItem(item)
+    }
+    NSApp.mainMenu = main
+    NSApp.windowsMenu = windowMenu
+  }
+
+  /// The page asks the app to copy a link, because a web view cannot always reach the clipboard itself.
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    guard let body = message.body as? [String: Any], let text = body["copy"] as? String else { return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+  }
+
+  // MARK: Server
+
+  private func startServer() {
+    request("GET", "/alive") { [weak self] code in
+      guard let self else { return }
+      // A server that is already running (for example started from a terminal) is used as is.
+      if code == 200 { self.serverIsReady(); return }
+      guard let node = self.findNode() else {
+        self.stop("Node.js 20 or newer is required. Install it from https://nodejs.org and open AnyDrop again.")
+        return
+      }
+      try? FileManager.default.createDirectory(at: self.stateFolder, withIntermediateDirectories: true)
+      let log = self.stateFolder.appendingPathComponent("server.log")
+      FileManager.default.createFile(atPath: log.path, contents: nil)
+      let process = Process()
+      process.executableURL = URL(fileURLWithPath: node)
+      process.arguments = [Bundle.main.resourcePath! + "/server/bidirectional/mobile-server.cjs"]
+      process.environment = ProcessInfo.processInfo.environment.merging(["PORT": String(port), "EXIT_WITH_PARENT": "1"]) { _, new in new }
+      let output = try? FileHandle(forWritingTo: log)
+      process.standardOutput = output
+      process.standardError = output
+      do { try process.run() } catch {
+        self.stop("Could not start Node.js at \(node).")
+        return
+      }
+      self.server = process
+      self.waitForServer(attempt: 0, log: log)
+    }
+  }
+
+  private func waitForServer(attempt: Int, log: URL) {
+    request("GET", "/alive") { [weak self] code in
+      guard let self else { return }
+      if code == 200 { self.serverIsReady(); return }
+      if attempt > 60 || self.server?.isRunning != true {
+        let tail = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").suffix(2).joined(separator: "\n")
+        self.stop("The server did not start.\n\(tail)")
+        return
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.waitForServer(attempt: attempt + 1, log: log) }
+    }
+  }
+
+  private func serverIsReady() {
+    ready = true
+    page.load(URLRequest(url: URL(string: origin + "/")!))
+    showWindow()
+    let waiting = pending
+    pending = []
+    if let path = waiting.first { share(path) }
+  }
+
+  private func findNode() -> String? {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let candidates = ["/opt/homebrew/bin/node", "/usr/local/bin/node", home + "/.volta/bin/node"]
+    if let found = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) { return found }
+    // Version managers put node on the PATH of an interactive login shell only.
+    let shell = Process()
+    let pipe = Pipe()
+    shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+    shell.arguments = ["-lic", "command -v node"]
+    shell.standardOutput = pipe
+    shell.standardError = FileHandle.nullDevice
+    guard (try? shell.run()) != nil else { return nil }
+    shell.waitUntilExit()
+    let path = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+      .split(separator: "\n").last.map(String.init) ?? ""
+    return FileManager.default.isExecutableFile(atPath: path) ? path : nil
+  }
+
+  // MARK: Sharing
+
+  private func share(_ path: String) {
+    guard ready else { pending = [path]; return }
+    var allowed = CharacterSet.alphanumerics
+    allowed.insert(charactersIn: "-_.~")
+    let encoded = path.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+    request("POST", "/share", headers: ["X-File-Path": encoded]) { [weak self] code in
+      guard let self else { return }
+      self.showWindow()
+      self.page.evaluateJavaScript("window.anydropShared && window.anydropShared()")
+      if code == 409 { self.warn("Another operation is in progress. Try again in a moment.") }
+      else if code != 200 { self.warn("Could not share this item. Choose a single file, not a folder.") }
+    }
+  }
+
+  private func request(_ method: String, _ path: String, headers: [String: String] = [:], done: @escaping (Int) -> Void) {
+    var request = URLRequest(url: URL(string: origin + path)!, timeoutInterval: method == "GET" ? 1 : 30)
+    request.httpMethod = method
+    request.setValue(origin, forHTTPHeaderField: "Origin")
+    for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+    URLSession.shared.dataTask(with: request) { _, response, _ in
+      let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+      DispatchQueue.main.async { done(code) }
+    }.resume()
+  }
+
+  private func warn(_ text: String) {
+    let alert = NSAlert()
+    alert.messageText = "AnyDrop"
+    alert.informativeText = text
+    alert.alertStyle = .warning
+    alert.runModal()
+  }
+
+  private func stop(_ text: String) {
+    warn(text)
+    NSApp.terminate(nil)
+  }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()
