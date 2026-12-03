@@ -197,6 +197,10 @@ const $=id=>document.getElementById(id)
 // The Mac app shows this page in its own window and handles file drops and the clipboard natively.
 const nativeApp=navigator.userAgent.includes('AnyDropApp')?window.webkit?.messageHandlers?.anydrop:null
 if(nativeApp)document.documentElement.classList.add('app')
+// In the app the window is moved by pressing any part of the card that is not a control.
+if(nativeApp)addEventListener('mousedown',event=>{
+  if(event.button===0&&!event.target.closest('button,a,input,.qr'))nativeApp.postMessage({drag:true})
+})
 const langKey='anydrop-language'
 function initialLanguage(){
   try{const saved=localStorage.getItem(langKey);if(saved==='ru'||saved==='en')return saved}catch{}

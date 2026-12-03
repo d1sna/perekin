@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private var server: Process?
   private var ready = false
   private var pending: [String] = []
+  private var dragMonitor: Any?
   private let stateFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/AnyDrop")
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -123,11 +124,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     NSApp.windowsMenu = windowMenu
   }
 
-  /// The page asks the app to copy a link, because a web view cannot always reach the clipboard itself.
+  /// Messages from the page: copy a link (a web view cannot always reach the clipboard itself)
+  /// or move the window after a press on an empty part of the card.
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard let body = message.body as? [String: Any], let text = body["copy"] as? String else { return }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(text, forType: .string)
+    guard let body = message.body as? [String: Any] else { return }
+    if let text = body["copy"] as? String {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    }
+    if body["drag"] != nil { beginWindowDrag() }
+  }
+
+  /// The web view takes every mouse event, so the window follows the pointer by hand until the button is released.
+  private func beginWindowDrag() {
+    guard dragMonitor == nil, NSEvent.pressedMouseButtons & 1 == 1 else { return }
+    let startPointer = NSEvent.mouseLocation
+    let startOrigin = window.frame.origin
+    dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+      guard let self else { return event }
+      if event.type == .leftMouseUp {
+        if let monitor = self.dragMonitor { NSEvent.removeMonitor(monitor) }
+        self.dragMonitor = nil
+        return event
+      }
+      let pointer = NSEvent.mouseLocation
+      self.window.setFrameOrigin(NSPoint(x: startOrigin.x + pointer.x - startPointer.x, y: startOrigin.y + pointer.y - startPointer.y))
+      return nil
+    }
   }
 
   // MARK: Server
