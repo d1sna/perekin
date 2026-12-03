@@ -55,7 +55,7 @@ This creates `dist/Perekin.app`; move it to Applications and open it once. Build
 
 - The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
 - To send a file: drop it on the window or on the Dock icon, or choose **Share → Perekin** in Finder's context menu. The file is shared straight from disk.
-- Devices on the same network that have the web version open appear under the QR code. **Send** asks such a device whether it wants the file; when its user agrees, a tab opens there, the download starts by itself straight from the Mac at the speed of the local network, and the tab closes.
+- Devices on the same network that have the web version open are listed on the start screen: **Send a file** next to one opens the file dialog and the chosen file goes to that device. The same devices appear under the QR code once a file is chosen another way. **Send** asks such a device whether it wants the file; when its user agrees, a tab opens there, the download starts by itself straight from the Mac at the speed of the local network, and the tab closes.
 - The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they arrive over the web version's WebRTC channel and are saved to Downloads.
 - The app switches its Share menu item on when it starts. If Perekin is still missing from the menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 

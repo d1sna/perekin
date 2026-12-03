@@ -83,6 +83,7 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 
 .nearby{align-self:stretch;display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .section-title{font-size:13px;font-weight:650;color:var(--muted);text-align:left}
+.nearby.top{padding-top:0;border-top:0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .near-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .near-list li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--soft);text-align:left}
 .near-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -125,6 +126,10 @@ html.app button{cursor:default}
 </div>
 <div class="panel" id="sendPanel">
   <section id="pick">
+    <div class="nearby top" id="nearPick" hidden>
+      <p class="section-title" data-t="Devices nearby"></p>
+      <ul class="near-list" id="nearPickList"></ul>
+    </div>
     <button type="button" class="dropzone" id="file">
       <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
       <span class="lead" id="pickLead"></span>
@@ -188,7 +193,7 @@ const ru={
   'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
   'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
   'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
-  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
@@ -310,6 +315,7 @@ function render(){
   $('file').disabled=picking||!loaded
   $('pickLead').textContent=t(dragging?'Drop the file to send it':picking?'Pick the file in the system dialog':'Choose a file')
   $('pickHint').textContent=dragging?'':t(picking?'The dialog may open behind this window.':'or drop it anywhere in this window')
+  if(!$('pick').hidden)drawPickNearby()
   if(preparation){
     $('prepareName').textContent=preparation.name;$('prepareSize').textContent=sizeLabel(preparation.size)
     setBar($('prepareBar'),preparation.pct);$('prepareBar').setAttribute('aria-valuenow',preparation.pct)
@@ -385,7 +391,12 @@ async function select(){
     if(!response.ok)throw Error()
     state.share=await response.json()
   }catch{say('Could not open the file. Choose it again.','send')}
-  finally{picking=false;render();refresh()}
+  finally{
+    picking=false
+    // The device picked on the start screen is forgotten if no file was chosen after all.
+    if(!state.share)near.target=null
+    render();refresh()
+  }
 }
 function uploadFile(file,task){
   return new Promise((resolve,reject)=>{
@@ -496,7 +507,7 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
 }
 // Nearby devices: pages of the web version that are open on this network. This page joins the same
 // PeerJS room as they do and can offer them the shared file; they then download it straight from this Mac.
-const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:'',called:{}}
+const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:'',called:{},target:null}
 // A page keeps one number across reloads, so a reloaded page replaces its entry in the list instead of adding one.
 function nearTab(){
   const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>'abcdefghijklmnopqrstuvwxyz0123456789'[byte%36]).join('')
@@ -601,6 +612,15 @@ function drawNearby(share){
   const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
   // A called device that has come online gets the offer without another click.
   for(const entry of devices)if(entry.device&&near.called[entry.device]==='sent'&&!near.asked[entry.id]){delete near.called[entry.device];offerTo(entry)}
+  // A device picked on the start screen gets the file as soon as it is chosen: an offer if its site
+  // is open, a notification if it is not.
+  if(near.target){
+    const wanted=near.target
+    near.target=null
+    const online=devices.find(entry=>entry.id===wanted.id||(wanted.device&&entry.device===wanted.device))
+    const known=away.find(entry=>entry.device===wanted.device)
+    if(online)offerTo(online);else if(known)callDevice(known,share)
+  }
   $('nearSend').hidden=!devices.length&&!away.length
   const signature=lang+JSON.stringify(devices)+JSON.stringify(near.asked)+JSON.stringify(away)+JSON.stringify(near.called)
   if($('nearList').dataset.signature===signature)return
@@ -630,6 +650,26 @@ function drawNearby(share){
       button.type='button';button.className='btn';button.textContent=t('Call');button.onclick=()=>callDevice(known,share);row.append(button)
     }
     $('nearList').append(row)
+  }
+}
+// The start screen lists the same devices: picking one opens the file dialog and the chosen file goes to it.
+function drawPickNearby(){
+  const devices=near.list.filter(entry=>entry.role!=='app')
+  const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
+  $('nearPick').hidden=!devices.length&&!away.length
+  const signature=lang+JSON.stringify(devices)+JSON.stringify(away)
+  if($('nearPickList').dataset.signature===signature)return
+  $('nearPickList').dataset.signature=signature;$('nearPickList').textContent=''
+  for(const device of [...devices,...away]){
+    const row=document.createElement('li'),name=document.createElement('span'),button=document.createElement('button')
+    name.className='near-name';name.textContent=device.name||t('Device');row.append(name)
+    if(!device.id){
+      const note=document.createElement('span')
+      note.className='near-note';note.textContent=t('offline');row.append(note)
+    }
+    button.type='button';button.className='btn';button.textContent=t('Send a file')
+    button.onclick=()=>{near.target=device;select()}
+    row.append(button);$('nearPickList').append(row)
   }
 }
 // Sends a notification to a device whose site is closed, asking its user to open Perekin.
