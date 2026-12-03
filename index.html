@@ -134,7 +134,7 @@ const ru={
   'Connection lost':'Соединение потеряно','The other device left or the network changed.':'Второе устройство отключилось или сменилась сеть.',
   'Could not connect':'Не удалось подключиться','Check the internet connection on both devices and try again.':'Проверьте интернет на обоих устройствах и попробуйте снова.',
   'This browser is not supported':'Этот браузер не поддерживается','Open the page in a current version of Chrome, Safari or Firefox.':'Откройте страницу в актуальной версии Chrome, Safari или Firefox.',
-  'Queued':'В очереди','Sending · {pct}%':'Отправка · {pct} %','Receiving · {pct}%':'Получение · {pct} %',
+  'Queued':'В очереди','/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Sending · {pct}%':'Отправка · {pct} %','Receiving · {pct}%':'Получение · {pct} %',
   'Waiting for confirmation':'Ждём подтверждения','Sent':'Отправлен','Received':'Получен','Failed':'Не удалось передать','Canceled':'Отменён',
   'Save':'Сохранить','Cancel':'Отменить','Transfers are still running. Leave the page?':'Передача ещё идёт. Уйти со страницы?'
 }
@@ -160,13 +160,19 @@ function sizeLabel(bytes){
 }
 
 // One device hosts a room and shows its link; the other opens the link and joins.
-const CHUNK=16000          // Stays under the data channel message limit after packing.
-const BLOCK=64*CHUNK       // Bytes read from disk per step.
-const HIGH_WATER=1<<20     // Pause sending while this much is still buffered.
+const HEADER=12             // Each data message starts with the transfer number and its position in the file.
+const CHUNK=(64<<10)-HEADER // Keeps a message within the size every current browser accepts on a data channel.
+const BLOCK=4<<20           // Bytes read from disk per step; one block travels over one connection.
+const HIGH_WATER=8<<20      // Pause sending while this much is still buffered in a channel.
+const FLUSH=8<<20           // The receiver stores and acknowledges data in steps of at most this size.
+const WINDOW=128<<20        // The sender stays at most this far ahead of what the receiver has stored.
+// One data channel is slower than a local network, so file data is spread over several parallel connections.
+const wantedLanes=new URLSearchParams(location.search).get('lanes')
+const LANES=wantedLanes===null?4:Math.min(8,Math.max(0,Number(wantedLanes)||0))
 const roomId=/^[a-z0-9]{20}$/.test(location.hash.slice(1))?location.hash.slice(1):''
 const guest=!!roomId
 const transfers=[]
-let peer,conn,phase='starting',problem=null,inviteUrl='',copied=false,pumping=false,frame=0,route=''
+let peer,conn,phase='starting',problem=null,inviteUrl='',copied=false,pumping=false,frame=0,route='',inbound=new Map(),lanes=[],wakers=[],sequence=0,screenLock=null
 
 function randomId(){
   const alphabet='abcdefghijklmnopqrstuvwxyz0123456789'
@@ -179,7 +185,7 @@ function start(){
   peer.on('open',id=>{
     if(guest){
       phase='connecting';render()
-      attach(peer.connect(roomId,{reliable:true}))
+      attach(peer.connect(roomId,{reliable:true,serialization:'raw'}))
       setTimeout(()=>{if(phase==='connecting')fail('Could not connect','Check the internet connection on both devices and try again.')},20000)
     }else{
       inviteUrl=location.origin+location.pathname+'#'+id
@@ -188,10 +194,11 @@ function start(){
       render()
     }
   })
-  peer.on('connection',incoming=>{
+  peer.on('connection',arriving=>{
+    if(arriving.metadata?.lane!==undefined&&!guest&&conn&&arriving.peer===conn.peer)return addLane(arriving,conn)
     // A room serves one device at a time.
-    if(conn||guest){incoming.on('open',()=>incoming.close());return}
-    attach(incoming)
+    if(conn||guest){arriving.on('open',()=>arriving.close());return}
+    attach(arriving)
   })
   peer.on('disconnected',()=>{if(!peer.destroyed)setTimeout(()=>{if(!peer.destroyed&&peer.disconnected)peer.reconnect()},1500)})
   peer.on('error',error=>{
@@ -208,12 +215,18 @@ function attach(connection){
     if(conn!==connection)return
     phase='connected';route='';render()
     for(const delay of [500,3000,10000])setTimeout(()=>detectRoute(connection),delay)
+    if(guest)for(let lane=0;lane<LANES;lane++)addLane(peer.connect(roomId,{reliable:true,serialization:'raw',metadata:{lane}}),connection)
   })
-  connection.on('data',message=>{if(conn===connection)receive(message)})
+  connection.on('data',message=>{
+    if(conn!==connection)return
+    if(typeof message==='string')receive(message);else receiveData(message,connection)
+  })
   const closed=()=>{
     if(conn!==connection)return
     conn=null
-    for(const item of transfers)if(['queued','active','sent'].includes(item.status)){item.status='failed';item.parts=null;item.file=null}
+    for(const lane of lanes)lane.close()
+    lanes=[];inbound.clear()
+    for(const item of [...transfers])breakOff(item,'failed')
     if(guest)fail('Connection lost','The other device left or the network changed.')
     else{phase='waiting';render()}
   }
@@ -235,17 +248,39 @@ async function detectRoute(connection){
     render()
   }catch{}
 }
+// Extra connections that carry file data next to the control connection.
+function addLane(lane,owner){
+  lane.on('open',()=>{if(conn===owner)lanes.push(lane);else lane.close()})
+  lane.on('data',data=>{if(conn===owner&&typeof data!=='string')receiveData(data,lane)})
+  const closed=()=>{
+    if(!lanes.includes(lane))return
+    lanes=lanes.filter(entry=>entry!==lane)
+    // Data in flight on a lost connection is gone, so running transfers cannot complete.
+    for(const item of [...transfers])if(item.status==='active'){breakOff(item,'failed');tell(conn,{t:'fail',id:item.id})}
+  }
+  lane.on('close',closed)
+  lane.on('error',closed)
+}
 function add(files){
-  for(const file of files)transfers.unshift({id:randomId(),out:true,name:file.name,size:file.size,done:0,status:'queued',file})
+  for(const file of files)transfers.unshift({id:randomId(),out:true,name:file.name,size:file.size,done:0,sent:0,stored:0,status:'queued',file})
   render();pump()
 }
-function drained(connection){
-  const channel=connection.dataChannel
-  if(!channel||channel.bufferedAmount<HIGH_WATER)return
+// Control messages travel as JSON text on the first connection.
+function tell(connection,message){
+  if(connection?.open&&connection.dataChannel?.readyState==='open')connection.dataChannel.send(JSON.stringify(message))
+}
+function wake(){
+  const waiting=wakers
+  wakers=[]
+  for(const resume of waiting)resume()
+}
+// Resolves when the channel has room again; driven by events, so background tabs are not slowed by timer throttling.
+function drained(channel){
+  if(channel.bufferedAmount<HIGH_WATER)return
+  channel.bufferedAmountLowThreshold=HIGH_WATER/4
   return new Promise(resolve=>{
-    const timer=setInterval(()=>{
-      if(channel.readyState!=='open'||channel.bufferedAmount<HIGH_WATER/4){clearInterval(timer);resolve()}
-    },20)
+    const finish=()=>{channel.removeEventListener('bufferedamountlow',finish);channel.removeEventListener('close',finish);resolve()}
+    channel.addEventListener('bufferedamountlow',finish);channel.addEventListener('close',finish)
   })
 }
 async function pump(){
@@ -260,63 +295,197 @@ async function pump(){
   }finally{pumping=false}
 }
 async function send(item,connection){
-  item.status='active';render()
+  item.status='active';item.seq=++sequence;render()
+  const alive=()=>item.status==='active'&&conn===connection
   try{
-    connection.send({t:'meta',id:item.id,name:item.name,size:item.size,mime:item.file.type})
-    for(let offset=0;offset<item.size;){
-      const block=await item.file.slice(offset,offset+BLOCK).arrayBuffer()
-      for(let at=0;at<block.byteLength;at+=CHUNK){
-        await drained(connection)
-        if(item.status!=='active'||conn!==connection||!connection.open)return
-        connection.send({t:'chunk',id:item.id,data:block.slice(at,at+CHUNK)})
+    // The receiver answers once its storage is open; data sent earlier could overtake the announcement.
+    const ready=new Promise(resolve=>{item.ready=resolve})
+    tell(connection,{t:'meta',id:item.id,seq:item.seq,name:item.name,size:item.size,mime:item.file.type})
+    await ready
+    let channels=lanes.filter(lane=>lane.open).map(lane=>lane.dataChannel)
+    if(!channels.length)channels=[connection.dataChannel]
+    let next=0
+    const carry=async channel=>{
+      while(alive()&&next<item.size){
+        const offset=next
+        next+=BLOCK
+        const block=await item.file.slice(offset,offset+BLOCK).arrayBuffer()
+        for(let at=0;at<block.byteLength;at+=CHUNK){
+          await drained(channel)
+          // Waiting for the receiver keeps its unwritten backlog small, whatever the file size.
+          while(item.sent-item.stored>WINDOW&&alive())await new Promise(resolve=>wakers.push(resolve))
+          if(!alive())return
+          if(channel.readyState!=='open')throw Error('channel')
+          const length=Math.min(CHUNK,block.byteLength-at)
+          const packet=new Uint8Array(HEADER+length),view=new DataView(packet.buffer)
+          view.setUint32(0,item.seq);view.setFloat64(4,offset+at)
+          packet.set(new Uint8Array(block,at,length),HEADER)
+          channel.send(packet)
+          item.sent+=length
+        }
+        item.done=Math.min(item.size,item.sent);render()
       }
-      offset+=block.byteLength;item.done=offset;render()
     }
-    connection.send({t:'end',id:item.id})
-    item.status='sent';item.file=null
-  }catch{if(item.status==='active')item.status='failed'}
+    await Promise.all(channels.map(carry))
+    if(item.status==='active'){item.status='sent';item.file=null}
+  }catch{
+    if(item.status==='active'){breakOff(item,'failed');tell(connection,{t:'fail',id:item.id})}
+  }
   render()
 }
-function receive(message){
+// Received data goes to a file in the browser's private storage, so the size of a file is
+// limited by free disk space instead of memory. Browsers without it fall back to memory.
+const sinkPrefix='transfer-'
+async function openSink(item){
+  try{
+    const root=await navigator.storage.getDirectory()
+    const name=sinkPrefix+item.id
+    const handle=await root.getFileHandle(name,{create:true})
+    return {root,name,handle,writable:await handle.createWritable()}
+  }catch{return null}
+}
+async function discard(item){
+  const sink=item.sink
+  item.sink=item.parts=item.runs=item.file=null
+  if(!sink)return
+  try{await sink.writable.abort()}catch{}
+  try{await sink.root.removeEntry(sink.name)}catch{}
+}
+async function sweepStorage(){
+  try{
+    const root=await navigator.storage.getDirectory()
+    for await(const [name,handle] of root.entries()){
+      if(!name.startsWith(sinkPrefix)||handle.kind!=='file')continue
+      // Leaves recent files alone: another open tab may still be using them.
+      if(Date.now()-(await handle.getFile()).lastModified>3600000)await root.removeEntry(name).catch(()=>{})
+    }
+  }catch{}
+}
+// A run is a stretch of consecutive bytes that arrived over one connection.
+function flushRun(item,run,connection){
+  if(!run.bytes)return
+  const blob=new Blob(run.parts),{start,bytes}=run
+  run.parts=[];run.bytes=0
+  item.chain=item.chain.then(async()=>{
+    if(item.status!=='active')return
+    if(item.sink)await item.sink.writable.write({type:'write',position:start,data:blob})
+    else item.parts.push({start,blob})
+    item.stored+=bytes
+    tell(connection,{t:'ack',id:item.id,stored:item.stored})
+  }).catch(()=>storageFailed(item,connection))
+}
+function finish(item,connection){
+  for(const run of item.runs.values())flushRun(item,run,connection)
+  item.chain=item.chain.then(async()=>{
+    if(item.status!=='active')return
+    let file
+    if(item.sink){await item.sink.writable.close();file=await item.sink.handle.getFile()}
+    else file=new Blob(item.parts.sort((a,b)=>a.start-b.start).map(part=>part.blob),{type:item.mime||'application/octet-stream'})
+    item.parts=item.runs=null
+    if(file.size!==item.size)throw Error('size')
+    item.status='done';item.url=URL.createObjectURL(file);inbound.delete(item.seq)
+    tell(connection,{t:'done',id:item.id})
+    // Works where the browser allows downloads without a tap; the Save button covers the rest.
+    const anchor=document.createElement('a');anchor.href=item.url;anchor.download=item.name;anchor.click()
+    render()
+  }).catch(()=>storageFailed(item,connection))
+}
+// A storage error (for example a full disk) ends the transfer on both sides.
+function storageFailed(item,connection){
+  breakOff(item,'failed')
+  tell(connection,{t:'fail',id:item.id})
+}
+function breakOff(item,status){
+  if(!['queued','active','sent'].includes(item.status))return
+  item.status=status
+  if(!item.out)inbound.delete(item.seq)
+  item.ready?.();wake()
+  if(item.out)item.file=null
+  else (item.chain||Promise.resolve()).catch(()=>{}).then(()=>discard(item))
+  render()
+}
+function receiveData(data,source){
+  const connection=conn
+  if(!(data instanceof ArrayBuffer)||data.byteLength<=HEADER)return
+  const view=new DataView(data)
+  // Data is matched to its transfer by number: the announcement of the next file can overtake
+  // the tail of the previous one, and late data of a canceled transfer has to be dropped.
+  const item=inbound.get(view.getUint32(0))
+  if(!item||item.status!=='active')return
+  const position=view.getFloat64(4),length=data.byteLength-HEADER
+  let run=item.runs.get(source)
+  if(run&&run.bytes&&run.start+run.bytes!==position)flushRun(item,run,connection)
+  if(!run){run={start:position,parts:[],bytes:0};item.runs.set(source,run)}
+  if(!run.bytes)run.start=position
+  run.parts.push(new Uint8Array(data,HEADER));run.bytes+=length;item.done+=length
+  if(item.done>item.size||position+length>item.size)return storageFailed(item,connection)
+  if(run.bytes>=FLUSH)flushRun(item,run,connection)
+  if(item.done===item.size)finish(item,connection)
+  render()
+}
+function receive(data){
+  const connection=conn
+  let message
+  try{message=JSON.parse(data)}catch{return}
   if(!message||typeof message!=='object')return
   if(message.t==='meta'){
-    transfers.unshift({id:String(message.id),out:false,name:String(message.name||'file').replace(/[\/\\\x00-\x1f]/g,'_').slice(0,200),
-      size:Number(message.size)||0,mime:String(message.mime||''),done:0,status:'active',parts:[],pending:[],pendingBytes:0})
+    const item={id:String(message.id).replace(/[^a-z0-9]/g,'').slice(0,40),seq:Number(message.seq)>>>0,out:false,
+      name:String(message.name||'file').replace(/[\/\\\x00-\x1f]/g,'_').slice(0,200),
+      size:Math.max(0,Number(message.size)||0),mime:String(message.mime||''),done:0,stored:0,status:'active',parts:[],runs:new Map()}
+    item.chain=openSink(item).then(sink=>{
+      item.sink=sink
+      if(item.status!=='active')return discard(item)
+      tell(connection,{t:'ready',id:item.id})
+      if(!item.size)finish(item,connection)
+    })
+    transfers.unshift(item);inbound.set(item.seq,item)
     return render()
   }
   const item=transfers.find(entry=>entry.id===message.id)
   if(!item)return
   if(message.t==='done'&&item.out&&item.status==='sent')item.status='done'
-  else if(message.t==='cancel'&&['queued','active','sent'].includes(item.status)){item.status='canceled';item.parts=item.file=null}
-  else if(message.t==='chunk'&&!item.out&&item.status==='active'){
-    const bytes=message.data
-    item.pending.push(bytes);item.pendingBytes+=bytes.byteLength;item.done+=bytes.byteLength
-    // Folding chunks into blobs lets the browser move large files out of memory.
-    if(item.pendingBytes>=8<<20){item.parts.push(new Blob(item.pending));item.pending=[];item.pendingBytes=0}
-    if(item.done>item.size){item.status='failed';item.parts=null}
-  }else if(message.t==='end'&&!item.out&&item.status==='active'){
-    const blob=new Blob([...item.parts,...item.pending],{type:item.mime||'application/octet-stream'})
-    item.parts=item.pending=null
-    if(blob.size!==item.size)item.status='failed'
-    else{
-      item.status='done';item.url=URL.createObjectURL(blob)
-      conn?.send({t:'done',id:item.id})
-      // Works where the browser allows downloads without a tap; the Save button covers the rest.
-      const anchor=document.createElement('a');anchor.href=item.url;anchor.download=item.name;anchor.click()
-    }
-  }
+  else if(message.t==='ready'&&item.out)item.ready?.()
+  else if(message.t==='ack'&&item.out){item.stored=Number(message.stored)||0;wake()}
+  else if(message.t==='cancel')breakOff(item,'canceled')
+  else if(message.t==='fail')breakOff(item,'failed')
   render()
 }
 function cancel(item){
   if(!['queued','active','sent'].includes(item.status))return
-  item.status='canceled';item.parts=item.file=null
-  if(conn?.open)conn.send({t:'cancel',id:item.id})
-  render()
+  breakOff(item,'canceled')
+  tell(conn,{t:'cancel',id:item.id})
+}
+// Phones drop the connection when the screen turns off, so it stays on while a transfer runs.
+async function holdScreen(){
+  const busy=transfers.some(item=>item.status==='active')
+  try{
+    if(busy&&!screenLock&&document.visibilityState==='visible'&&navigator.wakeLock){
+      screenLock=await navigator.wakeLock.request('screen')
+      screenLock.addEventListener('release',()=>{screenLock=null})
+    }else if(!busy&&screenLock){const lock=screenLock;screenLock=null;await lock.release()}
+  }catch{}
 }
 
+function timeLeft(seconds){
+  if(seconds<60)return t('{n} s',{n:Math.max(1,Math.round(seconds))})
+  if(seconds<3600)return t('{n} min',{n:Math.round(seconds/60)})
+  return t('{h} h {n} min',{h:Math.floor(seconds/3600),n:Math.round(seconds%3600/60)})
+}
+// Current rate and the time left at that rate, smoothed so the numbers do not jump.
+function speed(item){
+  const now=performance.now()
+  if(!item.mark)item.mark={time:now,bytes:item.done}
+  else if(now-item.mark.time>=800){
+    const rate=(item.done-item.mark.bytes)/(now-item.mark.time)*1000
+    item.rate=item.rate?item.rate*.6+rate*.4:rate
+    item.mark={time:now,bytes:item.done}
+  }
+  if(!item.rate)return ''
+  return ' · '+sizeLabel(item.rate)+t('/s')+' · '+t('{time} left',{time:timeLeft((item.size-item.done)/item.rate)})
+}
 function statusText(item){
   const pct=item.size?Math.min(100,Math.floor(item.done/item.size*100)):100
-  return {queued:t('Queued'),active:t(item.out?'Sending · {pct}%':'Receiving · {pct}%',{pct}),sent:t('Waiting for confirmation'),
+  return {queued:t('Queued'),active:t(item.out?'Sending · {pct}%':'Receiving · {pct}%',{pct})+(item.status==='active'?speed(item):''),sent:t('Waiting for confirmation'),
     done:t(item.out?'Sent':'Received'),failed:t('Failed'),canceled:t('Canceled')}[item.status]
 }
 function drawList(){
@@ -376,7 +545,7 @@ function draw(){
     $('pickHint').textContent=dragging?'':t(touch?'They will be sent to the other device.':'or drop them anywhere in this window')
   }
   if(phase==='problem'){$('problemTitle').textContent=t(problem.title);$('problemInfo').textContent=t(problem.info)}
-  drawList()
+  drawList();holdScreen()
 }
 function render(){if(!frame)frame=requestAnimationFrame(draw)}
 
@@ -405,10 +574,11 @@ window.addEventListener('beforeunload',event=>{
 })
 window.addEventListener('hashchange',()=>location.reload())
 window.addEventListener('online',render);window.addEventListener('offline',render)
+document.addEventListener('visibilitychange',render)
 for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{
   lang=button.dataset.lang
   try{localStorage.setItem(langKey,lang)}catch{}
   render()
 }
-render();start()
+render();sweepStorage();start()
 </script></body></html>
