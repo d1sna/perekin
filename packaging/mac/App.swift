@@ -1,4 +1,4 @@
-// AnyDrop for Mac: a small window around the local server's page.
+// Perekin for Mac: a small window around the local server's page.
 // It starts the Node.js server, shows the page without browser chrome, shares files dropped on the
 // window or the Dock icon straight from disk, and accepts files from the Share menu extension.
 import Cocoa
@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private var ready = false
   private var pending: [String] = []
   private var dragMonitor: Any?
-  private let stateFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/AnyDrop")
+  private let stateFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Perekin")
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     enableShareExtension()
@@ -48,11 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     server?.terminate()
   }
 
-  /// Files dropped on the Dock icon arrive as file URLs, files from the Share menu as anydrop://share?path=…
+  /// Files dropped on the Dock icon arrive as file URLs, files from the Share menu as perekin://share?path=…
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls {
       if url.isFileURL { share(url.path); return }
-      if url.scheme == "anydrop", url.host == "share",
+      if url.scheme == "perekin", url.host == "share",
          let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value {
         share(path)
         return
@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func enableShareExtension() {
     let tool = Process()
     tool.executableURL = URL(fileURLWithPath: "/usr/bin/pluginkit")
-    tool.arguments = ["-e", "use", "-i", "local.anydrop.share"]
+    tool.arguments = ["-e", "use", "-i", "local.perekin.share"]
     tool.standardOutput = FileHandle.nullDevice
     tool.standardError = FileHandle.nullDevice
     try? tool.run()
@@ -74,14 +74,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func buildWindow() {
     let configuration = WKWebViewConfiguration()
-    configuration.applicationNameForUserAgent = "AnyDropApp"
-    configuration.userContentController.add(self, name: "anydrop")
+    configuration.applicationNameForUserAgent = "PerekinApp"
+    configuration.userContentController.add(self, name: "perekin")
     page = PageView(frame: NSRect(x: 0, y: 0, width: 440, height: 700), configuration: configuration)
     page.setValue(false, forKey: "drawsBackground")
     page.onFiles = { [weak self] urls in self?.share(urls[0].path) }
 
     window = NSWindow(contentRect: page.frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-    window.title = "AnyDrop"
+    window.title = "Perekin"
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
     window.isReleasedWhenClosed = false
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     window.contentView = page
     window.center()
-    window.setFrameAutosaveName("AnyDropWindow")
+    window.setFrameAutosaveName("PerekinWindow")
   }
 
   private func showWindow() {
@@ -103,10 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func buildMenu() {
     let main = NSMenu()
     let app = NSMenu()
-    app.addItem(withTitle: "About AnyDrop", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    app.addItem(withTitle: "About Perekin", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
     app.addItem(.separator())
-    app.addItem(withTitle: "Hide AnyDrop", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-    app.addItem(withTitle: "Quit AnyDrop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    app.addItem(withTitle: "Hide Perekin", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    app.addItem(withTitle: "Quit Perekin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     let edit = NSMenu(title: "Edit")
     edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
     edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
@@ -161,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       // A server that is already running (for example started from a terminal) is used as is.
       if code == 200 { self.serverIsReady(); return }
       guard let node = self.findNode() else {
-        self.stop("Node.js 20 or newer is required. Install it from https://nodejs.org and open AnyDrop again.")
+        self.stop("Node.js 20 or newer is required. Install it from https://nodejs.org and open Perekin again.")
         return
       }
       try? FileManager.default.createDirectory(at: self.stateFolder, withIntermediateDirectories: true)
@@ -233,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     request("POST", "/share", headers: ["X-File-Path": encoded]) { [weak self] code in
       guard let self else { return }
       self.showWindow()
-      self.page.evaluateJavaScript("window.anydropShared && window.anydropShared()")
+      self.page.evaluateJavaScript("window.perekinShared && window.perekinShared()")
       if code == 409 { self.warn("Another operation is in progress. Try again in a moment.") }
       else if code != 200 { self.warn("Could not share this item. Choose a single file, not a folder.") }
     }
@@ -252,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func warn(_ text: String) {
     let alert = NSAlert()
-    alert.messageText = "AnyDrop"
+    alert.messageText = "Perekin"
     alert.informativeText = text
     alert.alertStyle = .warning
     alert.runModal()

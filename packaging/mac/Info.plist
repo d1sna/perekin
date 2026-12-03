@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>AnyDrop</string>
-  <key>CFBundleDisplayName</key><string>AnyDrop</string>
-  <key>CFBundleIdentifier</key><string>local.anydrop</string>
-  <key>CFBundleExecutable</key><string>AnyDrop</string>
+  <key>CFBundleName</key><string>Perekin</string>
+  <key>CFBundleDisplayName</key><string>Perekin</string>
+  <key>CFBundleIdentifier</key><string>local.perekin</string>
+  <key>CFBundleExecutable</key><string>Perekin</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.1</string>
@@ -21,8 +21,8 @@
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
-      <key>CFBundleURLName</key><string>local.anydrop.share</string>
-      <key>CFBundleURLSchemes</key><array><string>anydrop</string></array>
+      <key>CFBundleURLName</key><string>local.perekin.share</string>
+      <key>CFBundleURLSchemes</key><array><string>perekin</string></array>
     </dict>
   </array>
   <key>CFBundleDocumentTypes</key>

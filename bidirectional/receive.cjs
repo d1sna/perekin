@@ -95,7 +95,7 @@ async function remote(req,res,origin) {
     const disk=await statfs(downloads,{bigint:true})
     if(disk.bavail*disk.bsize < BigInt(len))throw Object.assign(Error(),{code:'ENOSPC'})
     if(session!==s)throw Error()
-    dir=await mkdtemp(join(downloads,'.anydrop-incoming-'))
+    dir=await mkdtemp(join(downloads,'.perekin-incoming-'))
     partials.add(dir)
     const path=join(dir,'partial')
     handle=await open(path,'wx',0o600)

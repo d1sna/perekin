@@ -1,5 +1,5 @@
 {
-  "name": "anydrop",
+  "name": "perekin",
   "private": true,
   "scripts": {
     "start": "node bidirectional/mobile-server.cjs",

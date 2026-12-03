@@ -1,8 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d94ff"/><stop offset="1" stop-color="#1757c9"/></linearGradient></defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
-  <g fill="none" stroke="#fff" stroke-width="62" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M400 330v364m0 0-92-92m92 92 92-92"/>
-    <path d="M624 694V330m0 0-92 92m92-92 92 92"/>
+  <defs>
+    <linearGradient id="sky" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#3fb0ff"/>
+      <stop offset="0.5" stop-color="#2f6bf2"/>
+      <stop offset="1" stop-color="#5a3fe0"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#sky)"/>
+  <!-- The toss: a dotted arc from the sending device to the file in flight. -->
+  <path d="M262 700Q392 262 566 352" fill="none" stroke="url(#trail)" stroke-width="46" stroke-linecap="round" stroke-dasharray="1 88"/>
+  <circle cx="262" cy="700" r="52" fill="#fff"/>
+  <!-- The receiving device waits as an open ring. -->
+  <circle cx="770" cy="700" r="40" fill="none" stroke="#fff" stroke-width="28"/>
+  <path d="M758 520Q778 566 774 604" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-dasharray="1 76" opacity="0.5"/>
+  <!-- The file in flight, tilted along its path. -->
+  <g transform="translate(664 396) rotate(28) scale(1.08)">
+    <path d="M-74 -96h92l58 58v118a22 22 0 0 1-22 22h-128a22 22 0 0 1-22-22v-154a22 22 0 0 1 22-22z" fill="#fff"/>
+    <path d="M18 -96v40a18 18 0 0 0 18 18h40z" fill="#c9dcff"/>
+    <path d="M-44 6h80M-44 48h52" fill="none" stroke="#2f6bf2" stroke-width="20" stroke-linecap="round" opacity="0.85"/>
   </g>
 </svg>

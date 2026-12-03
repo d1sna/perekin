@@ -1,4 +1,4 @@
-// Share menu extension: passes the chosen file to the AnyDrop app and closes at once.
+// Share menu extension: passes the chosen file to the Perekin app and closes at once.
 import Cocoa
 import UniformTypeIdentifiers
 
@@ -18,7 +18,7 @@ final class ShareViewController: NSViewController {
       let url = (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
       DispatchQueue.main.async {
         // The app reads the file by its path, so only the path has to cross over.
-        var link = URLComponents(string: "anydrop://share")!
+        var link = URLComponents(string: "perekin://share")!
         link.queryItems = [URLQueryItem(name: "path", value: url?.path ?? "")]
         if url != nil, let target = link.url { NSWorkspace.shared.open(target) }
         self.finish()
