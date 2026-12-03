@@ -95,6 +95,13 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 .joint::before{content:"";position:absolute;inset:50% 0 auto;height:2px;margin-top:-1px;background:var(--ok);opacity:.45}
 .joint span{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--card)}
 .joint svg{width:14px;height:14px}
+.nearby{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:4px;padding-top:14px;border-top:1px solid var(--line)}
+.section-title{align-self:stretch;font-size:13px;font-weight:650;color:var(--muted);text-align:left}
+.nearby .hint{font-size:13px}
+button.item{width:100%;grid-template-columns:auto 1fr auto;transition:background .15s}
+button.item:hover{background:var(--accent-soft)}
+button.item .item-icon{grid-row:auto}
+button.item .btn.small{color:var(--accent)}
 .foot{font-size:13px;color:var(--muted);text-align:center}
 .me{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted)}
 .me input{flex:0 1 190px;min-width:0;font:inherit;font-weight:600;color:var(--text);padding:5px 9px;border:1px solid transparent;border-radius:8px;background:var(--soft);text-overflow:ellipsis}
@@ -114,6 +121,14 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 <section class="view" id="busy" hidden>
   <span class="badge spin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></span>
   <h2 class="lead" id="busyTitle"></h2>
+  <div class="actions" id="busyActions" hidden><button type="button" class="btn" id="cancelConnect" data-t="Cancel"></button></div>
+</section>
+
+<section class="view" id="ask" hidden>
+  <span class="badge" id="askIcon" aria-hidden="true"></span>
+  <h2 class="lead" id="askTitle"></h2>
+  <p class="hint" data-t="Accept only if you know this device. It is on the same network as you."></p>
+  <div class="actions"><button type="button" class="btn" id="declineRequest" data-t="Decline"></button><button type="button" class="btn primary" id="acceptRequest" data-t="Accept"></button></div>
 </section>
 
 <section class="view" id="invite" hidden>
@@ -121,6 +136,12 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
   <h2 class="lead" data-t="Open this page on the other device"></h2>
   <p class="hint" data-t="Scan the code with its camera or send it the link. Keep this page open."></p>
   <div class="actions"><button type="button" class="btn" id="copy"></button><button type="button" class="btn" id="shareLink" data-t="Share link" hidden></button></div>
+  <p class="advice" id="inviteNotice" role="status" hidden></p>
+  <div class="nearby" id="nearby" hidden>
+    <p class="section-title" data-t="Devices nearby"></p>
+    <ul class="list" id="nearbyList"></ul>
+    <p class="hint" id="nearbyEmpty" data-t="Open Perekin on another device in this network and it will appear here."></p>
+  </div>
 </section>
 
 <section class="view" id="room" hidden>
@@ -173,6 +194,12 @@ const ru={
   'They will be sent to the other device.':'Они отправятся на второе устройство.','Drop the files to send them':'Отпустите файлы, чтобы отправить',
   'Files go directly between the two devices and are not stored on a server.':'Файлы идут напрямую между двумя устройствами и не хранятся на сервере.',
   'Start a new session':'Начать новый сеанс',
+  'Devices nearby':'Устройства рядом','Connect':'Подключиться','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
+  'Waiting for {name} to accept…':'Ждём, пока {name} примет запрос…','{name} wants to connect':'{name} хочет подключиться',
+  'Accept only if you know this device. It is on the same network as you.':'Принимайте, только если знаете это устройство. Оно в той же сети, что и вы.',
+  'Accept':'Принять','Decline':'Отклонить','The other device declined or is busy.':'Второе устройство отклонило запрос или занято.',
+  'The other device did not answer.':'Второе устройство не ответило.','That device is no longer available.':'Это устройство больше недоступно.',
+  'The other device is busy or closed the page. Ask it for a new link.':'Второе устройство занято или закрыло страницу. Попросите у него новую ссылку.',
   'Link is no longer active':'Ссылка больше не действует','The other device closed the page. Start a new session and open its link there.':'На втором устройстве страницу закрыли. Начните новый сеанс и откройте его ссылку там.',
   'Connection lost':'Соединение потеряно','The other device left or the network changed.':'Второе устройство отключилось или сменилась сеть.',
   'Could not connect':'Не удалось подключиться','Check the internet connection on both devices and try again.':'Проверьте интернет на обоих устройствах и попробуйте снова.',
@@ -214,10 +241,16 @@ const WINDOW=128<<20        // The sender stays at most this far ahead of what t
 // One data channel is slower than a local network, so file data is spread over several parallel connections.
 const wantedLanes=new URLSearchParams(location.search).get('lanes')
 const LANES=wantedLanes===null?4:Math.min(8,Math.max(0,Number(wantedLanes)||0))
-const roomId=/^[a-z0-9]{20}$/.test(location.hash.slice(1))?location.hash.slice(1):''
-const guest=!!roomId
+// A page opened from an invite link carries the id of the inviting page and its one-time token.
+const invited=/^[a-z0-9]{32}$/.test(location.hash.slice(1))?{id:location.hash.slice(1,21),token:location.hash.slice(21)}:null
 const transfers=[]
 let peer,conn,phase='starting',problem=null,inviteUrl='',copied=false,pumping=false,frame=0,route='',myName='',peerName='',peerKind='computer',inbound=new Map(),lanes=[],wakers=[],sequence=0,screenLock=null
+// initiated: this side opened the current connection; live: both sides agreed to it; target: the device this side
+// connects to; request: a nearby device asking to connect; trusted: the device accepted last, which may reconnect unasked.
+let initiated=false,live=false,target=null,request=null,trusted='',notice=''
+// Nearby devices: pages on the same network meet in a lobby named after the network's public address.
+let lobbyId='',lobbyPeer=null,hub=null,nearby=[]
+const members=new Map()
 
 function randomId(){
   const alphabet='abcdefghijklmnopqrstuvwxyz0123456789'
@@ -244,48 +277,69 @@ async function initName(){
   myName=(saved||await detectName()).slice(0,40)
   for(const input of document.querySelectorAll('.name-input'))input.value=myName
   tell(conn,{t:'hello',name:myName,kind:myKind})
+  if(peer?.open)announce()
 }
+const inviteToken=randomId().slice(0,12)
+const tidy=value=>String(value||'').replace(/[\x00-\x1f]/g,'').slice(0,40)
 function fail(title,info){phase='problem';problem={title,info};render()}
 function start(){
   if(!window.Peer||!window.RTCPeerConnection)return fail('This browser is not supported','Open the page in a current version of Chrome, Safari or Firefox.')
-  peer=guest?new Peer():new Peer(randomId())
+  peer=new Peer(randomId())
   peer.on('open',id=>{
-    if(guest){
-      phase='connecting';render()
-      join()
-    }else{
-      inviteUrl=location.origin+location.pathname+'#'+id
-      $('qr').innerHTML=qrSvg(inviteUrl)
-      if(phase==='starting')phase='waiting'
-      render()
-    }
+    if(invited)return connectTo(invited)
+    inviteUrl=location.origin+location.pathname+'#'+id+inviteToken
+    $('qr').innerHTML=qrSvg(inviteUrl)
+    if(phase==='starting')phase='waiting'
+    render()
+    enterLobby()
   })
   peer.on('connection',arriving=>{
-    if(arriving.metadata?.lane!==undefined&&!guest&&conn&&arriving.peer===conn.peer)return addLane(arriving,conn)
+    const reject=()=>arriving.on('open',()=>arriving.close())
+    if(arriving.metadata?.lane!==undefined){
+      if(conn&&live&&!initiated&&arriving.peer===conn.peer)addLane(arriving,conn);else reject()
+      return
+    }
+    if(invited)return reject()
     // The same device connecting again replaces its previous connection.
-    if(!guest&&conn&&arriving.peer===conn.peer&&arriving.metadata?.lane===undefined){dropConnection();return attach(arriving)}
-    // A room serves one device at a time.
-    if(conn||guest){arriving.on('open',()=>arriving.close());return}
+    if(conn&&!initiated&&arriving.peer===conn.peer){dropConnection();return attach(arriving)}
+    // One connection at a time: a busy page turns others away.
+    if(conn||phase!=='waiting')return reject()
     attach(arriving)
   })
   peer.on('disconnected',()=>{if(!peer.destroyed)setTimeout(()=>{if(!peer.destroyed&&peer.disconnected)peer.reconnect()},1500)})
   peer.on('error',error=>{
-    if(error.type==='peer-unavailable')return fail('Link is no longer active','The other device closed the page. Start a new session and open its link there.')
+    if(error.type==='peer-unavailable'){
+      if(lobbyId&&String(error.message).includes(lobbyId))return lobbyLost(hub)
+      if(invited)return fail('Link is no longer active','The other device closed the page. Start a new session and open its link there.')
+      if(phase==='connecting')abandon('That device is no longer available.')
+      return
+    }
     if(error.type==='browser-incompatible')return fail('This browser is not supported','Open the page in a current version of Chrome, Safari or Firefox.')
     if(phase==='connected')return
-    if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(error.type)&&(phase==='starting'||phase==='connecting'))
+    if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(error.type)&&(phase==='starting'||(phase==='connecting'&&invited)))
       fail('Could not connect','Check the internet connection on both devices and try again.')
   })
 }
-function join(){
-  const connection=peer.connect(roomId,{reliable:true,serialization:'raw'})
+// Opens a connection to another page: the one from the invite link or a device picked from the nearby list.
+function connectTo(device){
+  target=device;initiated=true;live=false;notice=''
+  peerName=tidy(device.name);peerKind=device.kind==='phone'?'phone':'computer'
+  phase='connecting';render()
+  const connection=peer.connect(device.id,{reliable:true,serialization:'raw',metadata:{token:device.token||'',name:myName,kind:myKind}})
   attach(connection)
-  setTimeout(()=>{if(phase==='connecting'&&conn===connection)fail('Could not connect','Check the internet connection on both devices and try again.')},20000)
+  // A person has to accept a request from a nearby device, so it gets more time than an invite link.
+  setTimeout(()=>{if(phase==='connecting'&&conn===connection)abandon('The other device did not answer.')},device.token?20000:60000)
+}
+// Gives up on a connection this side started.
+function abandon(reason){
+  dropConnection()
+  if(invited)return fail('Could not connect','Check the internet connection on both devices and try again.')
+  notice=reason;phase='waiting';render()
 }
 // Ends the current connection without treating it as a lost one.
 function dropConnection(){
   const old=conn,oldLanes=lanes
-  conn=null;lanes=[];inbound.clear()
+  conn=null;lanes=[];inbound.clear();live=false;initiated=false;request=null
   for(const lane of oldLanes)lane.close()
   for(const item of [...transfers])breakOff(item,'failed')
   old?.close()
@@ -293,36 +347,129 @@ function dropConnection(){
 // Sets the connection up again so the browsers can pick a better path, for example after joining the same Wi-Fi.
 function reconnect(){
   if(transfers.some(item=>['queued','active'].includes(item.status)))return
-  if(!guest)return tell(conn,{t:'reconnect'})
+  if(!initiated)return tell(conn,{t:'reconnect'})
+  const device=target
   dropConnection()
   phase='connecting';render()
   if(peer.disconnected&&!peer.destroyed)peer.reconnect()
-  setTimeout(join,300)
+  setTimeout(()=>connectTo(device),300)
 }
 function attach(connection){
   conn=connection
   connection.on('open',()=>{
-    if(conn!==connection)return
-    phase='connected';route='';peerName='';render()
-    tell(connection,{t:'hello',name:myName,kind:myKind})
-    for(const delay of [500,3000,10000])setTimeout(()=>detectRoute(connection),delay)
-    if(guest)for(let lane=0;lane<LANES;lane++)addLane(peer.connect(roomId,{reliable:true,serialization:'raw',metadata:{lane}}),connection)
+    // The side that opened the connection waits for the other side's welcome.
+    if(conn!==connection||initiated)return
+    const asked=connection.metadata||{}
+    peerName=tidy(asked.name);peerKind=asked.kind==='phone'?'phone':'computer'
+    // An invite link proves the person showed this page's code; anyone else has to be let in by hand.
+    if(asked.token===inviteToken||trusted===connection.peer)return accept(connection)
+    request={connection,name:peerName,kind:peerKind}
+    render()
   })
   connection.on('data',message=>{
     if(conn!==connection)return
-    if(typeof message==='string')receive(message);else receiveData(message,connection)
+    if(typeof message==='string')receive(message);else if(live)receiveData(message,connection)
   })
   const closed=()=>{
     if(conn!==connection)return
-    conn=null
+    const mine=initiated,agreed=live
+    conn=null;live=false;initiated=false;request=null
     for(const lane of lanes)lane.close()
     lanes=[];inbound.clear()
     for(const item of [...transfers])breakOff(item,'failed')
-    if(guest)fail('Connection lost','The other device left or the network changed.')
-    else{phase='waiting';render()}
+    if(mine&&invited)return agreed?fail('Connection lost','The other device left or the network changed.')
+      :fail('Could not connect','The other device is busy or closed the page. Ask it for a new link.')
+    if(mine&&!agreed)notice='The other device declined or is busy.'
+    phase='waiting';render()
   }
   connection.on('close',closed)
   connection.on('error',closed)
+}
+function accept(connection){
+  request=null;live=true;trusted=connection.peer;notice=''
+  tell(connection,{t:'welcome'})
+  established(connection)
+}
+function decline(){
+  const asking=request?.connection
+  request=null
+  if(asking&&conn===asking){conn=null;asking.close()}
+  render()
+}
+function established(connection){
+  phase='connected';route='';render()
+  tell(connection,{t:'hello',name:myName,kind:myKind})
+  for(const delay of [500,3000,10000])setTimeout(()=>detectRoute(connection),delay)
+  if(initiated)for(let lane=0;lane<LANES;lane++)addLane(peer.connect(connection.peer,{reliable:true,serialization:'raw',metadata:{lane}}),connection)
+}
+
+// The first page on a network becomes the lobby's hub and keeps the list; the others report to it.
+// When the hub leaves, the remaining pages notice and one of them takes over.
+async function publicAddress(){
+  try{
+    const found=/^ip=(.+)$/m.exec(await (await fetch('https://1.1.1.1/cdn-cgi/trace',{cache:'no-store'})).text())
+    if(found)return found[1]
+  }catch{}
+  try{return (await (await fetch('https://api.ipify.org?format=json',{cache:'no-store'})).json()).ip||''}catch{}
+  return ''
+}
+const me=()=>({id:peer.id,name:myName,kind:myKind})
+function listed(entry){
+  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer'}:null
+}
+async function enterLobby(){
+  if(invited||lobbyPeer||hub||!peer||peer.destroyed)return
+  if(!lobbyId){
+    const address=await publicAddress()
+    if(!address||lobbyId||lobbyPeer||hub)return
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('perekin nearby '+address))
+    lobbyId='perekin-nearby-'+Array.from(new Uint8Array(digest).slice(0,12),byte=>byte.toString(16).padStart(2,'0')).join('')
+  }
+  const candidate=new Peer(lobbyId)
+  lobbyPeer=candidate
+  candidate.on('open',()=>{
+    candidate.on('connection',member=>{
+      member.on('data',data=>{
+        const entry=listed(data)
+        if(!entry||(members.size>=24&&!members.has(member)))return member.close()
+        members.set(member,entry);announce()
+      })
+      const gone=()=>{if(members.delete(member))announce()}
+      member.on('close',gone);member.on('error',gone)
+    })
+    announce()
+  })
+  candidate.on('disconnected',()=>{if(lobbyPeer===candidate&&!candidate.destroyed)setTimeout(()=>{if(!candidate.destroyed&&candidate.disconnected)candidate.reconnect()},1500)})
+  candidate.on('error',error=>{
+    if(lobbyPeer!==candidate)return
+    if(error.type==='unavailable-id'){
+      // Another page is the hub already: report to it.
+      candidate.destroy();lobbyPeer=null
+      const link=peer.connect(lobbyId,{serialization:'json',metadata:{lobby:true}})
+      hub=link
+      link.on('open',()=>link.send(me()))
+      link.on('data',list=>{nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id).slice(0,24);render()})
+      link.on('close',()=>lobbyLost(link));link.on('error',()=>lobbyLost(link))
+      setTimeout(()=>{if(hub===link&&!link.open){link.close();lobbyLost(link)}},15000)
+    }else if(['network','server-error','socket-error','socket-closed'].includes(error.type)){
+      candidate.destroy();lobbyPeer=null;members.clear();nearby=[];render()
+      setTimeout(enterLobby,5000+Math.random()*3000)
+    }
+  })
+}
+function lobbyLost(link){
+  if(!link||hub!==link)return
+  hub=null;nearby=[];render()
+  // A random pause lets one of the remaining pages claim the hub before the others try.
+  setTimeout(enterLobby,300+Math.random()*1500)
+}
+// Tells the lobby about this device, or as the hub sends everyone the current list.
+function announce(){
+  if(lobbyPeer?.open){
+    const all=[me(),...members.values()]
+    for(const member of members.keys())if(member.open)member.send(all)
+    nearby=all.filter(entry=>entry.id!==peer.id);render()
+  }else if(hub?.open)hub.send(me())
 }
 
 // Tells whether the browsers found a path inside the local network, across the internet or via a relay.
@@ -523,8 +670,13 @@ function receive(data){
   let message
   try{message=JSON.parse(data)}catch{return}
   if(!message||typeof message!=='object')return
+  if(message.t==='welcome'){
+    if(initiated&&!live){live=true;notice='';established(connection)}
+    return
+  }
+  if(!live)return
   if(message.t==='reconnect')return reconnect()
-  if(message.t==='hello'){peerName=String(message.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40);peerKind=message.kind==='phone'?'phone':'computer';return render()}
+  if(message.t==='hello'){peerName=tidy(message.name);peerKind=message.kind==='phone'?'phone':'computer';return render()}
   if(message.t==='meta'){
     const item={id:String(message.id).replace(/[^a-z0-9]/g,'').slice(0,40),seq:Number(message.seq)>>>0,out:false,
       name:String(message.name||'file').replace(/[\/\\\x00-\x1f]/g,'_').slice(0,200),
@@ -629,9 +781,31 @@ function draw(){
   $('me').hidden=phase==='connected'
   $('link').dataset.kind=kind
   $('busy').hidden=phase!=='starting'&&phase!=='connecting'
-  $('busyTitle').textContent=t(phase==='connecting'?'Connecting to the other device…':'Setting up the session…')
-  $('invite').hidden=phase!=='waiting';$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
+  const asking=phase==='connecting'&&target&&!target.token
+  $('busyTitle').textContent=asking?t('Waiting for {name} to accept…',{name:peerName||t('Device')}):t(phase==='connecting'?'Connecting to the other device…':'Setting up the session…')
+  $('busyActions').hidden=!asking
+  $('ask').hidden=phase!=='waiting'||!request
+  $('invite').hidden=phase!=='waiting'||!!request;$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
+  if(phase==='waiting'&&request){
+    if($('askIcon').dataset.kind!==request.kind){$('askIcon').dataset.kind=request.kind;$('askIcon').innerHTML=icons[request.kind]}
+    $('askTitle').textContent=t('{name} wants to connect',{name:request.name||t('Device')})
+  }
   if(phase==='waiting'){
+    $('inviteNotice').hidden=!notice;$('inviteNotice').textContent=notice?t(notice):''
+    $('nearby').hidden=!lobbyId;$('nearbyEmpty').hidden=nearby.length>0
+    const signature=lang+JSON.stringify(nearby)
+    if($('nearbyList').dataset.signature!==signature){
+      $('nearbyList').dataset.signature=signature;$('nearbyList').textContent=''
+      for(const device of nearby){
+        const row=document.createElement('li'),button=document.createElement('button')
+        button.type='button';button.className='item'
+        button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span></span><span class="btn small"></span>'
+        button.querySelector('.item-name').textContent=device.name||t('Device')
+        button.querySelector('.btn').textContent=t('Connect')
+        button.onclick=()=>connectTo(device)
+        row.append(button);$('nearbyList').append(row)
+      }
+    }
     $('copy').classList.toggle('done',copied)
     $('copy').innerHTML=(copied?icons.check:icons.copy)+'<span></span>'
     $('copy').lastElementChild.textContent=t(copied?'Link copied':'Copy link')
@@ -673,6 +847,9 @@ for(const input of document.querySelectorAll('.name-input')){
   input.onkeydown=event=>{if(event.key==='Enter')input.blur()}
 }
 $('reconnect').onclick=reconnect
+$('acceptRequest').onclick=()=>{if(request&&conn===request.connection)accept(request.connection)}
+$('declineRequest').onclick=decline
+$('cancelConnect').onclick=()=>{if(phase==='connecting'){dropConnection();phase='waiting';render()}}
 $('restart').onclick=()=>{location.href=location.pathname}
 const card=document.querySelector('.card')
 for(const type of ['dragenter','dragover','dragleave','drop']){
@@ -691,6 +868,8 @@ window.addEventListener('beforeunload',event=>{
   if(transfers.some(item=>['queued','active'].includes(item.status))){event.preventDefault();event.returnValue=t('Transfers are still running. Leave the page?')}
 })
 window.addEventListener('hashchange',()=>location.reload())
+// Leaving the page frees its place in the lobby at once instead of after a timeout.
+window.addEventListener('pagehide',()=>{hub?.close();lobbyPeer?.destroy();peer?.destroy()})
 window.addEventListener('online',render);window.addEventListener('offline',render)
 document.addEventListener('visibilitychange',render)
 for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{
