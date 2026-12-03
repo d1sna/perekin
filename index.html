@@ -95,9 +95,10 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 .joint::before{content:"";position:absolute;inset:50% 0 auto;height:2px;margin-top:-1px;background:var(--ok);opacity:.45}
 .joint span{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--card)}
 .joint svg{width:14px;height:14px}
-.nearby{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:4px;padding-top:14px;border-top:1px solid var(--line)}
+.nearby{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .section-title{align-self:stretch;font-size:13px;font-weight:650;color:var(--muted);text-align:left}
 .nearby .hint{font-size:13px}
+#offer .item,#stagedRow{align-self:stretch}
 button.item{width:100%;grid-template-columns:auto 1fr auto;transition:background .15s}
 button.item:hover{background:var(--accent-soft)}
 button.item .item-icon{grid-row:auto}
@@ -131,17 +132,36 @@ button.item .btn.small{color:var(--accent)}
   <div class="actions"><button type="button" class="btn" id="declineRequest" data-t="Decline"></button><button type="button" class="btn primary" id="acceptRequest" data-t="Accept"></button></div>
 </section>
 
+<section class="view" id="offer" hidden>
+  <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg></span>
+  <h2 class="lead" id="offerTitle"></h2>
+  <div class="item"><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="offerName"></p><p class="item-meta" id="offerSize"></p></div></div>
+  <p class="hint" data-t="It downloads straight from that device over the local network. Accept only if you expect it."></p>
+  <div class="actions"><button type="button" class="btn" id="declineOffer" data-t="Decline"></button><a class="btn primary" id="offerLink" target="_blank" rel="noopener" data-t="Download"></a></div>
+</section>
+
+<section class="view" id="begin" hidden>
+  <button type="button" class="dropzone tall" id="pickFirst">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+    <span class="lead" data-t="Choose files"></span>
+    <span class="hint" id="beginHint"></span>
+  </button>
+  <p class="hint" data-t="Waiting for a file? Keep this page open: the sender will see this device nearby."></p>
+  <div class="actions"><button type="button" class="btn" id="showInvite" data-t="Show a QR code to receive"></button></div>
+</section>
+
 <section class="view" id="invite" hidden>
-  <div class="qr" id="qr" role="img" data-t-label="QR code"></div>
-  <h2 class="lead" data-t="Open this page on the other device"></h2>
-  <p class="hint" data-t="Scan the code with its camera or send it the link. Keep this page open."></p>
-  <div class="actions"><button type="button" class="btn" id="copy"></button><button type="button" class="btn" id="shareLink" data-t="Share link" hidden></button></div>
-  <p class="advice" id="inviteNotice" role="status" hidden></p>
+  <div class="item" id="stagedRow" hidden><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="stagedName"></p><p class="item-meta" id="stagedSize"></p></div><span class="item-action"><button type="button" class="btn icon" id="clearStaged" data-t-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
   <div class="nearby" id="nearby" hidden>
     <p class="section-title" data-t="Devices nearby"></p>
     <ul class="list" id="nearbyList"></ul>
     <p class="hint" id="nearbyEmpty" data-t="Open Perekin on another device in this network and it will appear here."></p>
   </div>
+  <div class="qr" id="qr" role="img" data-t-label="QR code"></div>
+  <h2 class="lead" id="inviteTitle"></h2>
+  <p class="hint" id="inviteHint"></p>
+  <div class="actions"><button type="button" class="btn" id="hideInvite" data-t="Back" hidden></button><button type="button" class="btn" id="copy"></button><button type="button" class="btn" id="shareLink" data-t="Share link" hidden></button></div>
+  <p class="advice" id="inviteNotice" role="status" hidden></p>
 </section>
 
 <section class="view" id="room" hidden>
@@ -194,10 +214,14 @@ const ru={
   'They will be sent to the other device.':'Они отправятся на второе устройство.','Drop the files to send them':'Отпустите файлы, чтобы отправить',
   'Files go directly between the two devices and are not stored on a server.':'Файлы идут напрямую между двумя устройствами и не хранятся на сервере.',
   'Start a new session':'Начать новый сеанс',
-  'Devices nearby':'Устройства рядом','Connect':'Подключиться','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
+  'Devices nearby':'Отправить устройству рядом','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
+  'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
+  '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
+  'Show a QR code to receive':'Показать QR-код для приёма','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
+  '“{file}” ({size})':'«{file}» ({size})','{n} files ({size})':'файлы: {n} шт. ({size})','Waiting for {name} to accept the files…':'Ждём, пока {name} примет файлы…','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
   'Waiting for {name} to accept…':'Ждём, пока {name} примет запрос…','{name} wants to connect':'{name} хочет подключиться',
   'Accept only if you know this device. It is on the same network as you.':'Принимайте, только если знаете это устройство. Оно в той же сети, что и вы.',
-  'Accept':'Принять','Decline':'Отклонить','The other device declined or is busy.':'Второе устройство отклонило запрос или занято.',
+  'Accept':'Принять','Decline':'Отклонить','Download':'Скачать','{name} wants to send you a file':'{name} хочет передать вам файл','It downloads straight from that device over the local network. Accept only if you expect it.':'Файл скачается прямо с того устройства по локальной сети. Соглашайтесь, только если ждёте его.','The other device declined or is busy.':'Второе устройство отклонило запрос или занято.',
   'The other device did not answer.':'Второе устройство не ответило.','That device is no longer available.':'Это устройство больше недоступно.',
   'The other device is busy or closed the page. Ask it for a new link.':'Второе устройство занято или закрыло страницу. Попросите у него новую ссылку.',
   'Link is no longer active':'Ссылка больше не действует','The other device closed the page. Start a new session and open its link there.':'На втором устройстве страницу закрыли. Начните новый сеанс и откройте его ссылку там.',
@@ -249,7 +273,9 @@ let peer,conn,phase='starting',problem=null,inviteUrl='',copied=false,pumping=fa
 // connects to; request: a nearby device asking to connect; trusted: the device accepted last, which may reconnect unasked.
 let initiated=false,live=false,target=null,request=null,trusted='',notice=''
 // Nearby devices: pages on the same network meet in a lobby named after the network's public address.
-let lobbyId='',lobbyPeer=null,hub=null,nearby=[]
+let lobbyId='',lobbyPeer=null,hub=null,nearby=[],offer=null
+// Files are chosen first and wait here until there is a device to send them to.
+let staged=[],showInvite=false
 const members=new Map()
 
 function randomId(){
@@ -295,6 +321,7 @@ function start(){
   })
   peer.on('connection',arriving=>{
     const reject=()=>arriving.on('open',()=>arriving.close())
+    if(arriving.metadata?.kind==='offer')return offered(arriving)
     if(arriving.metadata?.lane!==undefined){
       if(conn&&live&&!initiated&&arriving.peer===conn.peer)addLane(arriving,conn);else reject()
       return
@@ -325,7 +352,8 @@ function connectTo(device){
   target=device;initiated=true;live=false;notice=''
   peerName=tidy(device.name);peerKind=device.kind==='phone'?'phone':'computer'
   phase='connecting';render()
-  const connection=peer.connect(device.id,{reliable:true,serialization:'raw',metadata:{token:device.token||'',name:myName,kind:myKind}})
+  const files=staged.length?{count:staged.length,name:staged[0].name,size:staged.reduce((sum,file)=>sum+file.size,0)}:null
+  const connection=peer.connect(device.id,{reliable:true,serialization:'raw',metadata:{token:device.token||'',name:myName,kind:myKind,files}})
   attach(connection)
   // A person has to accept a request from a nearby device, so it gets more time than an invite link.
   setTimeout(()=>{if(phase==='connecting'&&conn===connection)abandon('The other device did not answer.')},device.token?20000:60000)
@@ -363,7 +391,8 @@ function attach(connection){
     peerName=tidy(asked.name);peerKind=asked.kind==='phone'?'phone':'computer'
     // An invite link proves the person showed this page's code; anyone else has to be let in by hand.
     if(asked.token===inviteToken||trusted===connection.peer)return accept(connection)
-    request={connection,name:peerName,kind:peerKind}
+    const files=asked.files&&Number(asked.files.count)>0?{count:Math.floor(Number(asked.files.count)),name:tidy(asked.files.name),size:Math.max(0,Number(asked.files.size)||0)}:null
+    request={connection,name:peerName,kind:peerKind,files}
     render()
   })
   connection.on('data',message=>{
@@ -385,6 +414,26 @@ function attach(connection){
   connection.on('close',closed)
   connection.on('error',closed)
 }
+// The Mac app can offer a file it is sharing: the page shows the offer and, if the person agrees,
+// opens the app's own download page, so the file comes straight from that Mac over the local network.
+const localLink=/^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:\d{2,5}\/f\/[A-Za-z0-9_-]{20,64}\/view$/
+function offered(connection){
+  const asked=connection.metadata||{},url=String(asked.url||'')
+  // Only links into the local network are shown; a busy page turns the offer away.
+  if(!localLink.test(url)||offer||request||phase!=='waiting')return connection.on('open',()=>connection.close())
+  offer={connection,url,name:tidy(asked.name),file:tidy(asked.file?.name).slice(0,40)||'file',size:Math.max(0,Number(asked.file?.size)||0)}
+  const gone=()=>{if(offer?.connection===connection){offer=null;render()}}
+  connection.on('close',gone);connection.on('error',gone)
+  render()
+}
+function answerOffer(answer){
+  const current=offer
+  if(!current)return
+  offer=null
+  if(current.connection.open)current.connection.send({t:answer})
+  setTimeout(()=>current.connection.close(),500)
+  render()
+}
 function accept(connection){
   request=null;live=true;trusted=connection.peer;notice=''
   tell(connection,{t:'welcome'})
@@ -396,8 +445,17 @@ function decline(){
   if(asking&&conn===asking){conn=null;asking.close()}
   render()
 }
+// Sends the files chosen before the connection existed.
+function flushStaged(){
+  if(!staged.length||phase!=='connected'||!live)return
+  const files=staged
+  staged=[]
+  add(files)
+}
 function established(connection){
-  phase='connected';route='';render()
+  phase='connected';route='';showInvite=false;render()
+  // The parallel connections take a moment to open; sending waits for them, but not for long.
+  setTimeout(flushStaged,2500)
   tell(connection,{t:'hello',name:myName,kind:myKind})
   for(const delay of [500,3000,10000])setTimeout(()=>detectRoute(connection),delay)
   if(initiated)for(let lane=0;lane<LANES;lane++)addLane(peer.connect(connection.peer,{reliable:true,serialization:'raw',metadata:{lane}}),connection)
@@ -415,7 +473,7 @@ async function publicAddress(){
 }
 const me=()=>({id:peer.id,name:myName,kind:myKind})
 function listed(entry){
-  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer'}:null
+  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':''}:null
 }
 async function enterLobby(){
   if(invited||lobbyPeer||hub||!peer||peer.destroyed)return
@@ -492,7 +550,11 @@ async function detectRoute(connection){
 }
 // Extra connections that carry file data next to the control connection.
 function addLane(lane,owner){
-  lane.on('open',()=>{if(conn===owner)lanes.push(lane);else lane.close()})
+  lane.on('open',()=>{
+    if(conn!==owner)return lane.close()
+    lanes.push(lane)
+    if(lanes.length>=LANES)flushStaged()
+  })
   lane.on('data',data=>{if(conn===owner&&typeof data!=='string')receiveData(data,lane)})
   const closed=()=>{
     if(!lanes.includes(lane))return
@@ -504,6 +566,9 @@ function addLane(lane,owner){
   lane.on('error',closed)
 }
 function add(files){
+  files=[...files]
+  if(!files.length)return
+  if(phase!=='connected'||!live){staged.push(...files);return render()}
   for(const file of files)transfers.unshift({id:randomId(),out:true,name:file.name,size:file.size,done:0,sent:0,stored:0,status:'queued',file})
   render();pump()
 }
@@ -775,6 +840,7 @@ function draw(){
   for(const node of document.querySelectorAll('[data-t-label]'))node.setAttribute('aria-label',t(node.dataset.tLabel))
   for(const button of document.querySelectorAll('[data-lang]'))button.setAttribute('aria-pressed',String(button.dataset.lang===lang))
   const links={starting:['Setting up','live'],waiting:['Waiting for the other device','live'],connecting:['Connecting','live'],connected:['Connected','ok'],problem:['Disconnected','warn']}
+  if(phase==='waiting'&&!staged.length&&!showInvite)links.waiting=['Ready','ok']
   const [text,kind]=!navigator.onLine&&phase!=='connected'?['Offline','warn']:links[phase]
   const path={local:'local network',direct:'over the internet',relay:'through a relay server'}[route]
   $('linkText').textContent=t(text)
@@ -782,26 +848,47 @@ function draw(){
   $('link').dataset.kind=kind
   $('busy').hidden=phase!=='starting'&&phase!=='connecting'
   const asking=phase==='connecting'&&target&&!target.token
-  $('busyTitle').textContent=asking?t('Waiting for {name} to accept…',{name:peerName||t('Device')}):t(phase==='connecting'?'Connecting to the other device…':'Setting up the session…')
+  $('busyTitle').textContent=asking?t(staged.length?'Waiting for {name} to accept the files…':'Waiting for {name} to accept…',{name:peerName||t('Device')}):t(phase==='connecting'?'Connecting to the other device…':'Setting up the session…')
   $('busyActions').hidden=!asking
   $('ask').hidden=phase!=='waiting'||!request
-  $('invite').hidden=phase!=='waiting'||!!request;$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
+  $('offer').hidden=phase!=='waiting'||!offer||!!request
+  if(phase==='waiting'&&offer&&!request){
+    $('offerTitle').textContent=t('{name} wants to send you a file',{name:offer.name||t('Device')})
+    $('offerName').textContent=offer.file;$('offerSize').textContent=sizeLabel(offer.size)
+    $('offerLink').href=offer.url
+  }
+  const idle=phase==='waiting'&&!request&&!offer,staging=staged.length>0
+  $('begin').hidden=!idle||staging||showInvite
+  $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
+  $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
     if($('askIcon').dataset.kind!==request.kind){$('askIcon').dataset.kind=request.kind;$('askIcon').innerHTML=icons[request.kind]}
-    $('askTitle').textContent=t('{name} wants to connect',{name:request.name||t('Device')})
+    const sent=request.files
+    $('askTitle').textContent=sent?t('{name} wants to send you {what}',{name:request.name||t('Device'),
+      what:sent.count===1?t('“{file}” ({size})',{file:sent.name,size:sizeLabel(sent.size)}):t('{n} files ({size})',{n:sent.count,size:sizeLabel(sent.size)})})
+      :t('{name} wants to connect',{name:request.name||t('Device')})
   }
   if(phase==='waiting'){
+    $('stagedRow').hidden=!staging
+    if(staging){
+      $('stagedName').textContent=staged.length===1?staged[0].name:t('{n} files',{n:staged.length})
+      $('stagedSize').textContent=sizeLabel(staged.reduce((sum,file)=>sum+file.size,0))
+    }
+    $('inviteTitle').textContent=t(staging?'Or scan the code':'Open this page on the other device')
+    $('inviteHint').textContent=t(staging?'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Scan the code with its camera or send it the link. Keep this page open.')
+    $('hideInvite').hidden=staging
     $('inviteNotice').hidden=!notice;$('inviteNotice').textContent=notice?t(notice):''
-    $('nearby').hidden=!lobbyId;$('nearbyEmpty').hidden=nearby.length>0
-    const signature=lang+JSON.stringify(nearby)
+    const devices=nearby.filter(entry=>entry.role!=='app')
+    $('nearby').hidden=!lobbyId||!staging;$('nearbyEmpty').hidden=devices.length>0
+    const signature=lang+JSON.stringify(devices)
     if($('nearbyList').dataset.signature!==signature){
       $('nearbyList').dataset.signature=signature;$('nearbyList').textContent=''
-      for(const device of nearby){
+      for(const device of devices){
         const row=document.createElement('li'),button=document.createElement('button')
         button.type='button';button.className='item'
         button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span></span><span class="btn small"></span>'
         button.querySelector('.item-name').textContent=device.name||t('Device')
-        button.querySelector('.btn').textContent=t('Connect')
+        button.querySelector('.btn').textContent=t('Send')
         button.onclick=()=>connectTo(device)
         row.append(button);$('nearbyList').append(row)
       }
@@ -832,7 +919,10 @@ function draw(){
 }
 function render(){if(!frame)frame=requestAnimationFrame(draw)}
 
-$('pick').onclick=()=>$('picker').click()
+$('pick').onclick=$('pickFirst').onclick=()=>$('picker').click()
+$('showInvite').onclick=()=>{showInvite=true;notice='';render()}
+$('hideInvite').onclick=()=>{showInvite=false;render()}
+$('clearStaged').onclick=()=>{staged=[];notice='';render()}
 $('picker').onchange=()=>{add($('picker').files);$('picker').value=''}
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(inviteUrl);copied=true;render();setTimeout(()=>{copied=false;render()},2000)}catch{}
@@ -849,6 +939,8 @@ for(const input of document.querySelectorAll('.name-input')){
 $('reconnect').onclick=reconnect
 $('acceptRequest').onclick=()=>{if(request&&conn===request.connection)accept(request.connection)}
 $('declineRequest').onclick=decline
+$('declineOffer').onclick=()=>answerOffer('declined')
+$('offerLink').onclick=()=>answerOffer('accepted')
 $('cancelConnect').onclick=()=>{if(phase==='connecting'){dropConnection();phase='waiting';render()}}
 $('restart').onclick=()=>{location.href=location.pathname}
 const card=document.querySelector('.card')
@@ -856,7 +948,7 @@ for(const type of ['dragenter','dragover','dragleave','drop']){
   window.addEventListener(type,event=>{
     if(!event.dataTransfer?.types.includes('Files'))return
     event.preventDefault()
-    if(phase!=='connected')return
+    if(phase!=='connected'&&phase!=='waiting')return
     if(type==='dragleave'){if(!event.relatedTarget){card.classList.remove('dragging');render()}return}
     if(type!=='drop'){if(!card.classList.contains('dragging')){card.classList.add('dragging');render()}return}
     card.classList.remove('dragging')
