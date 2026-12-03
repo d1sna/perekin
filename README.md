@@ -9,12 +9,14 @@ Send files straight from one device to another, without uploading them to a clou
 
 Live at https://d1sna.github.io/perekin/
 
-Open the page on the sending device and choose the files first. The page then shows the devices nearby and a QR code:
+Open the page on the sending device. It lists the devices nearby at once: connect to one and every file you choose afterwards goes there, or choose the files first and then pick who gets them. With files chosen the page shows:
 
 - **Device nearby** — a device on the same network that has the page open. Press **Send** next to it; once its user accepts, the files go there at once.
 - **QR code or link** — scan the code with the receiving device (or open the link there) and the files go there as soon as it connects. This also works across different networks.
 
 After that the two devices stay connected and either side can send more files. A device that only waits for files just keeps the page open; it can also show its own QR code for the sender to scan.
+
+**Notifications.** When a Mac running the Perekin app is nearby, the start screen offers **Get notifications from the Mac**. After that the Mac can call this device while the site is closed: a notification asks to open Perekin, and once the site is open the Mac's offer arrives by itself. On an iPhone or iPad this works only after the site is added to the Home Screen.
 
 - Files travel directly between the two browsers over WebRTC and are not stored on a server. On the same Wi-Fi network the browsers normally pick a path inside the local network; the header shows which path is in use (local network, direct over the internet, or a relay).
 - The page uses the public PeerJS service to introduce the devices to each other, so both need internet access to connect.
@@ -81,6 +83,10 @@ The link accepts one upload and must be used within five minutes. A canceled or 
 
 To find devices nearby, the local app does what the web version does: the server asks a public service (Cloudflare, with ipify as a fallback) for the network's public IPv4 address, and the page joins the PeerJS room named after a hash of it, loading the PeerJS library from a CDN. This is the only part of the local app that uses the internet; without it the list stays hidden and everything else works as before. The app appears to others as "Mac (Perekin)". An offer carries the file name, its size and the local download link, and the receiving page only accepts links that point into a private network. The download has to go through a separate tab because a page served over HTTPS may not fetch from a plain HTTP address in the local network.
 
+### Notifications
+
+A web page can ask the app to notify it. The page then subscribes to Web Push with the Mac's own public key and hands the subscription to the app; the Mac keeps its key pair and the list of such devices in `~/Library/Application Support/Perekin/push.json`. In the app those devices stay under the QR code as "offline" with a **Call** button, which sends a notification through the browser's push service (Google, Mozilla, Apple or Microsoft). The message is encrypted for the device (RFC 8291) and signed with the Mac's key (RFC 8292); it only carries the text of the notification. A device whose subscription has expired is dropped from the list.
+
 ### Network and security
 
 - The control page listens on loopback only. Traffic of the other device uses a separate port on the Mac's private IPv4 address; ports are assigned at every start.
@@ -116,6 +122,7 @@ The first command restarts it, the second stops it.
 ## Layout
 
 - `bidirectional/mobile-server.cjs` — server: control page, sharing, drag-and-drop staging.
+- `bidirectional/push.cjs` — Web Push sending for the Mac app.
 - `bidirectional/receive.cjs` — uploads to the Mac and the renderer of the page for the other device.
 - `bidirectional/index.html` — page for the Mac.
 - `bidirectional/receive.html` — page for the other device (upload, download and expired-link views).

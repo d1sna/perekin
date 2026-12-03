@@ -78,6 +78,7 @@ function byteRange(header, size) {
   return first <= end && first <= last ? {first,last:end < last ? end : last} : null
 }
 const receive = require('./receive.cjs')
+const push = require('./push.cjs')
 const lanOrigin = () => 'http://'+ip+':'+lan.address().port
 function createShare(fields) {
   const path = '/f/'+randomBytes(24).toString('base64url')
@@ -280,7 +281,7 @@ const ui = server(async (req,res) => {
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({ui:Date.now()-lastPagePoll < 4000}))
   if (req.method === 'GET' && req.url === '/state') {
     if (req.headers['sec-fetch-site']) lastPagePoll = Date.now()
-    const state = {host:ip, lobby, share:current ? shareState(current) : null, receive:receive.snapshot()}
+    const state = {host:ip, lobby, push:push.snapshot(), share:current ? shareState(current) : null, receive:receive.snapshot()}
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(state))
   }
   if (dev && req.method === 'GET' && req.url === '/dev/version')
@@ -294,6 +295,7 @@ const ui = server(async (req,res) => {
   if(req.url==='/receive/cancel') return receive.cancel(res)
   if(req.url==='/receive/reveal') return receive.reveal(res)
   if(req.url.startsWith('/incoming/')) return receive.incoming(req,res)
+  if(req.url.startsWith('/push/')) return push.handle(req,res)
   if(req.url.startsWith('/drop/')) return drop(req,res)
   if(req.url==='/cancel') { revoke(); return res.writeHead(204).end() }
   if(req.url!=='/share') return res.writeHead(404).end()

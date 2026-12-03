@@ -188,9 +188,9 @@ const ru={
   'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
   'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
   'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
-  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Accept':'Принять','Decline':'Отклонить',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
-  'Receiving {pct}%':'Получено {pct} %','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
+  'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
   'Could not open the file. Choose it again.':'Не удалось открыть файл. Выберите его снова.',
   'Preparation canceled.':'Подготовка отменена.','Not enough free space on the Mac.':'На Mac недостаточно свободного места.',
@@ -241,7 +241,7 @@ const qrSrc=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 function setQr(img,svg){if(img.dataset.svg!==svg){img.dataset.svg=svg;img.src=qrSrc(svg)}}
 function setBar(bar,pct){bar.firstElementChild.style.width=pct+'%'}
 
-const state={host:'',lobby:'',share:null,receive:{phase:'off'}}
+const state={host:'',lobby:'',push:{key:'',devices:[]},share:null,receive:{phase:'off'}}
 const copied={}
 const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
 let tabName='send',notice=null,picking=false,preparation=null,offline=false,loaded=false,epoch=0,timer
@@ -496,7 +496,7 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
 }
 // Nearby devices: pages of the web version that are open on this network. This page joins the same
 // PeerJS room as they do and can offer them the shared file; they then download it straight from this Mac.
-const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:''}
+const near={peer:null,lobbyPeer:null,hub:null,list:[],members:new Map(),asked:{},askedFor:'',called:{}}
 // A page keeps one number across reloads, so a reloaded page replaces its entry in the list instead of adding one.
 function nearTab(){
   const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>'abcdefghijklmnopqrstuvwxyz0123456789'[byte%36]).join('')
@@ -511,7 +511,7 @@ near.tab=nearTab();near.heard=0
 const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer',tab:near.tab})
 function nearListed(entry){
   return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:String(entry.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),
-    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:''}:null
+    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:''}:null
 }
 function startNearby(){
   if(!window.Peer||!window.RTCPeerConnection||near.peer||!state.lobby)return
@@ -595,10 +595,14 @@ function offerTo(device){
 }
 function drawNearby(share){
   // Answers belong to one shared file; a new file starts with a clean list.
-  if(near.askedFor!==share.url){near.askedFor=share.url;near.asked={}}
+  if(near.askedFor!==share.url){near.askedFor=share.url;near.asked={};near.called={}}
   const devices=near.list.filter(entry=>entry.role!=='app')
-  $('nearSend').hidden=!devices.length
-  const signature=lang+JSON.stringify(devices)+JSON.stringify(near.asked)
+  // Devices that allowed notifications stay in the list while their site is closed and can be called.
+  const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
+  // A called device that has come online gets the offer without another click.
+  for(const entry of devices)if(entry.device&&near.called[entry.device]==='sent'&&!near.asked[entry.id]){delete near.called[entry.device];offerTo(entry)}
+  $('nearSend').hidden=!devices.length&&!away.length
+  const signature=lang+JSON.stringify(devices)+JSON.stringify(near.asked)+JSON.stringify(away)+JSON.stringify(near.called)
   if($('nearList').dataset.signature===signature)return
   $('nearList').dataset.signature=signature;$('nearList').textContent=''
   for(const device of devices){
@@ -616,6 +620,25 @@ function drawNearby(share){
     }
     $('nearList').append(row)
   }
+  for(const known of away){
+    const row=document.createElement('li'),name=document.createElement('span'),note=document.createElement('span'),status=near.called[known.device]
+    name.className='near-name';name.textContent=known.name||t('Device')
+    note.className='near-note';note.textContent=t(status==='sent'?'Notification sent':status==='failed'?'Could not notify':status==='working'?'Sending…':'offline')
+    row.append(name,note)
+    if(status!=='sent'&&status!=='working'){
+      const button=document.createElement('button')
+      button.type='button';button.className='btn';button.textContent=t('Call');button.onclick=()=>callDevice(known,share);row.append(button)
+    }
+    $('nearList').append(row)
+  }
+}
+// Sends a notification to a device whose site is closed, asking its user to open Perekin.
+async function callDevice(known,share){
+  near.called[known.device]='working';render()
+  const response=await local('/push/call',{'Content-Type':'application/json','X-Device':known.device},
+    JSON.stringify({title:'Perekin',body:t('This Mac wants to send you “{file}”. Open Perekin to get it.',{file:share.name})})).catch(()=>null)
+  near.called[known.device]=response?.status===204?'sent':'failed'
+  render();refresh()
 }
 // Receiving from the web version: a web page that picks this Mac in its nearby list sends its files over
 // WebRTC with the web version's protocol. This page takes the bytes and passes them to its own server,
@@ -634,10 +657,20 @@ function inboxConnection(arriving){
     if(!inbox.session?.accepted||arriving.peer!==inbox.session.conn.peer)return turnAway()
     return arriving.on('data',data=>{if(typeof data!=='string')inboxData(data,arriving)})
   }
+  if(asked.kind==='pair'){
+    // A web page asks to be notified by this Mac: it gets the Mac's key and answers with its subscription.
+    arriving.on('open',()=>arriving.send({t:'key',key:state.push.key}))
+    arriving.on('data',async message=>{
+      if(message?.t!=='subscription')return
+      const response=await local('/push/remember',{'Content-Type':'application/json'},JSON.stringify({device:message.device,name:message.name,kind:message.kind,subscription:message.subscription})).catch(()=>null)
+      if(response?.ok)arriving.send({t:'saved'})
+      refresh()
+    })
+    return
+  }
   if(asked.lobby||asked.kind==='offer'||inbox.session)return turnAway()
   const files=asked.files&&Number(asked.files.count)>0?{count:Math.floor(Number(asked.files.count)),
     name:String(asked.files.name||'').replace(/[\x00-\x1f]/g,'').slice(0,60),size:Math.max(0,Number(asked.files.size)||0)}:null
-  if(!files)return turnAway()
   const session={conn:arriving,name:String(asked.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),files,accepted:false,open:false}
   inbox.session=session
   arriving.on('open',()=>{session.open=true;render()})
@@ -728,8 +761,8 @@ function drawInbox(){
   $('inbox').hidden=!asking&&!inbox.items.length
   $('inboxAsk').hidden=!asking
   if(asking){
-    const {files}=session,name=session.name||t('Device'),size=sizeLabel(files.size)
-    $('inboxAskText').textContent=files.count===1?t('{name} wants to send “{file}” ({size}) to this Mac',{name,file:files.name,size})
+    const {files}=session,name=session.name||t('Device'),size=files?sizeLabel(files.size):''
+    $('inboxAskText').textContent=!files?t('{name} wants to connect to this Mac to send files',{name}):files.count===1?t('{name} wants to send “{file}” ({size}) to this Mac',{name,file:files.name,size})
       :t('{name} wants to send {n} files ({size}) to this Mac',{name,n:files.count,size})
   }
   const signature=lang+JSON.stringify(inbox.items.map(item=>[item.id,item.status,item.size?Math.floor(item.done/item.size*100):100,item.saved]))
