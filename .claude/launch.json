@@ -4,8 +4,28 @@
     {
       "name": "transfer-dev",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["DEV_PORT=43141", "node", "--watch", "bidirectional/mobile-server.cjs", "--dev"],
+      "runtimeArgs": [
+        "DEV_PORT=43141",
+        "node",
+        "--watch",
+        "bidirectional/mobile-server.cjs",
+        "--dev"
+      ],
       "port": 43141
+    },
+    {
+      "name": "web-static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "43150",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "web"
+      ],
+      "port": 43150
     }
   ]
 }

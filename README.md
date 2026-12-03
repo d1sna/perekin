@@ -61,10 +61,27 @@ launchctl remove local.mac-android-file-transfer.main43127
 
 The first command restarts it, the second stops it.
 
+## Web version
+
+`web/` is a static page that needs no local server. Open it on one device, then scan its QR code (or open its link) on the other. Once the two browsers are connected, either side can send files to the other.
+
+- Files travel directly between the two browsers over WebRTC and are not stored on a server. On the same Wi-Fi network the browsers normally pick a path inside the local network; the header shows which path is in use (local network, direct over the internet, or a relay).
+- The page uses the public PeerJS service to introduce the devices to each other, so both need internet access to connect.
+- A received file is assembled in the browser before it is saved, so very large files are limited by the device's memory. Keep both pages open and in the foreground during a transfer.
+
+The page is published with GitHub Pages from the `gh-pages` branch:
+
+```sh
+git subtree push --prefix web origin gh-pages
+```
+
+`web/qrcode.js` is generated from `vendor/QRCode` by `node scripts/build-web-qr.cjs`.
+
 ## Layout
 
 - `bidirectional/mobile-server.cjs` — server: control page, sharing, drag-and-drop staging.
 - `bidirectional/receive.cjs` — phone-to-Mac uploads and the phone page renderer.
 - `bidirectional/index.html` — page for the Mac.
 - `bidirectional/receive.html` — page for the phone (upload, download and expired-link views).
+- `web/` — static peer-to-peer version for hosting.
 - `vendor/QRCode` — QR code generator.
