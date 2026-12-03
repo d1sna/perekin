@@ -87,6 +87,9 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 .device-note.warn{color:var(--warn)}
 .advice{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--warn);font-size:13px;text-align:center}
 .advice .btn{background:var(--card);color:var(--text)}
+.advice-title{font-size:14px;font-weight:650}
+.advice ol{align-self:stretch;margin:0;padding-left:20px;display:grid;gap:4px;text-align:left}
+.advice{gap:8px}
 .joint{position:relative;display:grid;place-items:center;width:44px;height:28px}
 .joint::before{content:"";position:absolute;inset:50% 0 auto;height:2px;margin-top:-1px;background:var(--ok);opacity:.45}
 .joint span{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--card)}
@@ -125,7 +128,14 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
     <span class="joint" role="img" data-t-label="Connected"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>
     <div class="device"><span class="device-icon" id="peerIcon" aria-hidden="true"></span><span class="device-name" id="peerNameText"></span><span class="device-note ok" id="peerNote"></span></div>
   </div>
-  <div class="advice" id="advice" hidden><p data-t="The devices are not connected over the local network, so transfers can be slower. Put both on the same Wi-Fi network (not a guest one), turn off VPN, then reconnect."></p><button type="button" class="btn small" id="reconnect" data-t="Reconnect"></button></div>
+  <div class="advice" id="advice" hidden><p class="advice-title" id="adviceTitle"></p>
+    <p data-t="To send files directly over Wi-Fi:"></p>
+    <ol>
+      <li data-t="Connect both devices to the same Wi-Fi network (not a guest one)."></li>
+      <li data-t="No shared network? Turn on the hotspot on one phone and connect the other device to it."></li>
+      <li data-t="Turn off VPN on both devices."></li>
+      <li data-t="Tap Reconnect."></li>
+    </ol><button type="button" class="btn small" id="reconnect" data-t="Reconnect"></button></div>
   <button type="button" class="dropzone" id="pick">
     <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
     <span class="lead" id="pickLead"></span>
@@ -150,7 +160,10 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 const ru={
   'File transfer':'Передача файлов','QR code':'QR-код',
   'Setting up':'Подготовка','Waiting for the other device':'Ждём второе устройство','Connecting':'Подключаемся',
-  'Connected':'Устройства соединены','local network':'локальная сеть','over the internet':'через интернет','through a relay server':'через сервер-посредник','This device:':'Это устройство:','this device':'это устройство','Reconnect':'Переподключиться','The devices are not connected over the local network, so transfers can be slower. Put both on the same Wi-Fi network (not a guest one), turn off VPN, then reconnect.':'Устройства соединены не по локальной сети, поэтому передача может идти медленнее. Подключите оба к одной сети Wi-Fi (не гостевой), выключите VPN и переподключитесь.','connected':'подключено','Name of this device':'Название этого устройства','Device':'Устройство','Disconnected':'Соединение разорвано','Offline':'Нет связи',
+  'Connected':'Устройства соединены','local network':'локальная сеть','over the internet':'через интернет','through a relay server':'через сервер-посредник','This device:':'Это устройство:','this device':'это устройство','Reconnect':'Переподключиться','The transfer goes over the internet and is slower':'Передача идёт через интернет, это медленнее','The transfer goes through a relay server and is slower':'Передача идёт через сервер-посредник, это медленнее',
+  'To send files directly over Wi-Fi:':'Чтобы файлы шли напрямую по Wi-Fi:','Connect both devices to the same Wi-Fi network (not a guest one).':'Подключите оба устройства к одной сети Wi-Fi (не гостевой).',
+  'No shared network? Turn on the hotspot on one phone and connect the other device to it.':'Нет общей сети? Включите точку доступа на одном телефоне и подключите к ней второе устройство.',
+  'Turn off VPN on both devices.':'Выключите VPN на обоих устройствах.','Tap Reconnect.':'Нажмите «Переподключиться».','connected':'подключено','Name of this device':'Название этого устройства','Device':'Устройство','Disconnected':'Соединение разорвано','Offline':'Нет связи',
   'Setting up the session…':'Готовим сеанс…','Connecting to the other device…':'Подключаемся ко второму устройству…',
   'Open this page on the other device':'Откройте эту страницу на втором устройстве',
   'Scan the code with its camera or send it the link. Keep this page open.':'Наведите на код его камеру или отправьте ссылку. Не закрывайте эту страницу.',
@@ -631,6 +644,7 @@ function draw(){
     const outside=route==='direct'||route==='relay'
     $('peerNote').className='device-note '+(outside?'warn':'ok')
     $('advice').hidden=!outside
+    $('adviceTitle').textContent=t(route==='relay'?'The transfer goes through a relay server and is slower':'The transfer goes over the internet and is slower')
     $('reconnect').hidden=transfers.some(item=>['queued','active'].includes(item.status))
     const dragging=document.querySelector('.card').classList.contains('dragging')
     const touch=matchMedia('(hover:none)').matches
