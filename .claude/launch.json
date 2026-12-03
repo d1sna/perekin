@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "transfer-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["DEV_PORT=43141", "node", "--watch", "bidirectional/mobile-server.cjs", "--dev"],
+      "port": 43141
+    }
+  ]
+}

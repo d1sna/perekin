@@ -1,0 +1,11 @@
+{
+  "name": "mac-android-file-transfer",
+  "private": true,
+  "scripts": {
+    "start": "node bidirectional/mobile-server.cjs",
+    "dev": "node bidirectional/dev.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

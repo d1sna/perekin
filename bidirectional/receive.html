@@ -1,0 +1,200 @@
+<!doctype html><html lang="en" data-mode="upload"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b1017" media="(prefers-color-scheme:dark)">
+<title>File transfer</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f9;--glow:#d9e6ff;--card:#fff;--raised:#fff;--text:#101a2c;--muted:#5d6b80;--line:#e1e7f0;--soft:#f3f6fb;--accent:#1f6feb;--accent-hover:#195fd0;--accent-ink:#fff;--accent-soft:#e8f0ff;--ok:#0c7f57;--ok-soft:#e2f6ed;--warn:#a55208;--warn-soft:#fdf1dd;--danger:#c33535;--danger-soft:#fdecec;--shadow:0 1px 2px #1b2b4a0d,0 16px 48px #1b2b4a1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1017;--glow:#13233f;--card:#151c27;--raised:#2b3648;--text:#e9eef6;--muted:#98a5b8;--line:#283244;--soft:#1c2533;--accent:#4d94ff;--accent-hover:#6aa6ff;--accent-ink:#06142b;--accent-soft:#182a47;--ok:#42d19a;--ok-soft:#11301f;--warn:#f0b35a;--warn-soft:#38290f;--danger:#ff8080;--danger-soft:#3a191b;--shadow:0 1px 2px #0006,0 16px 48px #0009}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{font:16px/1.45 -apple-system,BlinkMacSystemFont,Roboto,system-ui,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));color:var(--text);background:radial-gradient(70% 45% at 20% 0%,var(--glow),transparent 70%),radial-gradient(60% 40% at 100% 100%,var(--glow),transparent 70%),var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+p,h1,h2{margin:0}
+
+.card{width:min(100%,420px);min-height:min(520px,calc(100svh - 32px));display:flex;flex-direction:column;gap:20px;padding:22px;background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow)}
+.head{display:flex;align-items:center;gap:12px}
+.logo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--accent);color:var(--accent-ink)}
+.logo svg{width:22px;height:22px}
+.titles{flex:1;min-width:0}
+h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
+.sub{font-size:13px;color:var(--muted)}
+.languages{flex:none;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--soft)}
+.languages button{padding:6px 7px;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted)}
+.languages button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 2px #0000001f}
+
+.view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.dropzone{flex:1;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 20px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:20px;background:var(--soft)}
+.dropzone:active{background:var(--accent-soft);border-color:var(--accent)}
+.badge{display:grid;place-items:center;width:72px;height:72px;margin-bottom:10px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.dropzone .badge{background:var(--raised);box-shadow:0 1px 3px #0000001a}
+.badge svg{width:32px;height:32px}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.lead{font-size:19px;font-weight:650;letter-spacing:-.01em}
+.hint{font-size:15px;color:var(--muted);max-width:300px;overflow-wrap:anywhere}
+
+.file{align-self:stretch;display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--soft);text-align:left}
+.file-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--raised);color:var(--accent)}
+.file-icon svg{width:22px;height:22px}
+.file-text{min-width:0;flex:1}
+.file-name{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.file-size{font-size:14px;color:var(--muted)}
+
+.transfer{align-self:stretch;display:grid;gap:10px}
+.state{font-size:15px;font-weight:550;color:var(--accent)}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .3s}
+
+.spacer{flex:1}
+.actions{align-self:stretch;display:grid;gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 16px;border-radius:16px;font-size:17px;font-weight:650;background:var(--soft);color:var(--text);text-decoration:none}
+.btn svg{flex:none;width:20px;height:20px}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.primary:active{background:var(--accent-hover)}
+.btn.plain{min-height:46px;background:none;color:var(--accent);font-size:16px;font-weight:600}
+.btn.danger{color:var(--danger)}
+.note{font-size:14px;color:var(--muted)}
+.note:empty{display:none}
+@media(max-width:480px){body{place-items:stretch}.card{width:100%;min-height:0;padding:20px}.head{gap:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main class="card">
+<header class="head">
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5"/></svg></span>
+  <div class="titles"><h1 id="heading"></h1><p class="sub" id="subheading"></p></div>
+  <div class="languages" role="group" aria-label="Language"><button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
+</header>
+<input id="picker" type="file" hidden>
+
+<section class="view" id="choose" hidden>
+  <button type="button" class="dropzone" id="pick">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+    <span class="lead" data-t="Choose a file"></span>
+    <span class="hint" data-t="It will be saved to Downloads on the Mac."></span>
+  </button>
+</section>
+
+<section class="view" id="detail" hidden>
+  <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="name"></p><p class="file-size" id="size"></p></div></div>
+  <div class="transfer" id="transfer" hidden><div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="state" id="percent" role="status"></p></div>
+  <p class="note" id="note" role="status"></p>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button type="button" class="btn primary" id="send" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg><span data-t="Send to Mac"></span></button>
+    <button type="button" class="btn plain" id="change" data-t="Choose another file" hidden></button>
+    <button type="button" class="btn danger" id="abort" data-t="Cancel" hidden></button>
+    <a class="btn primary" id="download" download hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span data-t="Download"></span></a>
+  </div>
+</section>
+
+<section class="view" id="result" hidden>
+  <span class="badge" id="resultBadge" aria-hidden="true"></span>
+  <h2 class="lead" id="resultTitle"></h2>
+  <p class="hint" id="resultInfo" role="status"></p>
+</section>
+</main>
+<script>
+const ru={
+  'File transfer':'Передача файлов','Send to Mac':'Отправить на Mac','File from Mac':'Файл с Mac',
+  'Over the local network':'По локальной сети','Choose a file':'Выбрать файл',
+  'It will be saved to Downloads on the Mac.':'Он сохранится в «Загрузки» на Mac.',
+  'Choose another file':'Выбрать другой файл','Cancel':'Отменить','Download':'Скачать',
+  'Sent {pct}%':'Отправлено {pct} %','Saving on the Mac…':'Сохраняем на Mac…',
+  'The download has started. Check the browser downloads for progress.':'Скачивание началось. Ход виден в загрузках браузера.',
+  'File sent':'Файл отправлен','Saved to Downloads on the Mac as “{name}”.':'Сохранён в «Загрузки» на Mac как «{name}».',
+  'Could not send the file':'Не удалось отправить файл','Not enough space on the Mac.':'На Mac недостаточно места.',
+  'Open a new QR code on the Mac and try again.':'Откройте новый QR-код на Mac и попробуйте снова.',
+  'Connection interrupted':'Связь прервалась','Check Wi-Fi, then open a new QR code on the Mac.':'Проверьте Wi-Fi и откройте новый QR-код на Mac.',
+  'Sending canceled':'Отправка отменена','To send a file, open a new QR code on the Mac.':'Чтобы отправить файл, откройте новый QR-код на Mac.',
+  'Link is no longer active':'Ссылка больше не действует','Open a new QR code on the Mac and scan it again.':'Откройте новый QR-код на Mac и отсканируйте его снова.'
+}
+const icons={
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>'
+}
+const $=id=>document.getElementById(id)
+const langKey='local-transfer-language'
+function initialLanguage(){
+  try{const saved=localStorage.getItem(langKey);if(saved==='ru'||saved==='en')return saved}catch{}
+  return /^ru(?:-|$)/i.test(navigator.languages?.[0]||navigator.language||'')?'ru':'en'
+}
+let lang=initialLanguage()
+const t=(key,vars={})=>((lang==='ru'&&ru[key])||key).replace(/\{(\w+)\}/g,(_,k)=>vars[k]??'')
+function sizeLabel(bytes){
+  const units=lang==='ru'?['Б','КБ','МБ','ГБ','ТБ']:['B','KB','MB','GB','TB']
+  const index=Math.min(4,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1000)))
+  return (bytes/1000**index).toLocaleString(lang,{maximumFractionDigits:index?1:0})+' '+units[index]
+}
+
+const mode=document.documentElement.dataset.mode
+const picker=$('picker')
+// step: choose | chosen | sending | download | result
+const ui={step:mode==='download'?'download':mode==='gone'?'result':'choose',file:null,pct:0,started:false,
+  result:mode==='gone'?{kind:'warn',title:'Link is no longer active',info:'Open a new QR code on the Mac and scan it again.'}:null}
+if(mode==='download'){
+  const {name,size}=document.documentElement.dataset
+  ui.file={name:decodeURIComponent(name),size:Number(decodeURIComponent(size))}
+  $('download').href=location.pathname.replace(/\/view$/,'')
+}
+function render(){
+  document.documentElement.lang=lang
+  const heading=mode==='download'?'File from Mac':mode==='gone'?'File transfer':'Send to Mac'
+  document.title=t(heading)
+  $('heading').textContent=t(heading);$('subheading').textContent=t('Over the local network')
+  for(const node of document.querySelectorAll('[data-t]'))node.textContent=t(node.dataset.t)
+  for(const button of document.querySelectorAll('[data-lang]'))button.setAttribute('aria-pressed',String(button.dataset.lang===lang))
+  const {step,file}=ui
+  $('choose').hidden=step!=='choose';$('result').hidden=step!=='result'
+  $('detail').hidden=!['chosen','sending','download'].includes(step)
+  if(file){$('name').textContent=file.name;$('size').textContent=sizeLabel(file.size)}
+  $('send').hidden=$('change').hidden=step!=='chosen'
+  $('abort').hidden=$('transfer').hidden=step!=='sending'
+  $('download').hidden=step!=='download'
+  if(step==='sending'){
+    $('bar').firstElementChild.style.width=ui.pct+'%';$('bar').setAttribute('aria-valuenow',ui.pct)
+    $('percent').textContent=ui.pct===100?t('Saving on the Mac…'):t('Sent {pct}%',{pct:ui.pct})
+  }
+  $('note').textContent=step==='download'&&ui.started?t('The download has started. Check the browser downloads for progress.'):''
+  if(step==='result'){
+    const {kind,title,info,vars}=ui.result
+    $('resultBadge').className='badge '+kind;$('resultBadge').innerHTML=icons[kind]
+    $('resultTitle').textContent=t(title);$('resultInfo').textContent=t(info,vars)
+  }
+}
+function finish(kind,title,info,vars){ui.step='result';ui.result={kind,title,info,vars};render()}
+
+$('pick').onclick=$('change').onclick=()=>picker.click()
+picker.onchange=()=>{
+  const file=picker.files[0]
+  if(!file)return
+  ui.file=file;ui.step='chosen';render();$('send').focus()
+}
+$('download').onclick=()=>{ui.started=true;render()}
+$('send').onclick=()=>{
+  const file=ui.file
+  ui.step='sending';ui.pct=0;render()
+  const xhr=new XMLHttpRequest()
+  xhr.open('POST',location.pathname)
+  xhr.setRequestHeader('X-File-Name',encodeURIComponent(file.name))
+  xhr.upload.onprogress=event=>{if(event.lengthComputable){ui.pct=Math.round(100*event.loaded/event.total);render()}}
+  xhr.onload=()=>{
+    if(xhr.status===200){
+      let name=file.name
+      try{name=JSON.parse(xhr.responseText).name}catch{}
+      finish('ok','File sent','Saved to Downloads on the Mac as “{name}”.',{name})
+    }else finish('warn','Could not send the file',xhr.status===507?'Not enough space on the Mac.':'Open a new QR code on the Mac and try again.')
+  }
+  xhr.onerror=()=>finish('warn','Connection interrupted','Check Wi-Fi, then open a new QR code on the Mac.')
+  xhr.onabort=()=>finish('warn','Sending canceled','To send a file, open a new QR code on the Mac.')
+  $('abort').onclick=()=>xhr.abort()
+  xhr.send(file)
+}
+for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{
+  lang=button.dataset.lang
+  try{localStorage.setItem(langKey,lang)}catch{}
+  render()
+}
+render()
+</script></body></html>

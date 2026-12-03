@@ -1,0 +1,70 @@
+# Mac ⇄ Android file transfer
+
+Send a file from a Mac to a phone, or from a phone to the Mac, over the local network. The phone only needs its camera and a browser.
+
+Requires Node.js 20 or newer. The QR generator is vendored, so there is nothing to install and no internet access is needed.
+
+```sh
+cd ~/mac-android-file-transfer
+npm start
+```
+
+Open the `127.0.0.1` address printed in the terminal in a browser on the Mac. Both devices must be on the same Wi-Fi network (or the Mac on the phone's hotspot). The interface is available in English and Russian.
+
+## Mac to phone
+
+1. On the **To phone** tab click **Choose a file** and pick it in the macOS dialog, or drop a file anywhere in the window.
+2. Scan the QR code with the phone camera and tap **Download** on the page that opens.
+3. The Mac page shows whether the phone opened the link, the download progress and when it finished.
+
+A file picked in the dialog is read straight from disk: no copy is made and there is no size limit. Leave the original in place and unchanged until the download finishes. A dropped file is first copied to an anonymous temporary file, so it needs free space equal to its size; the copy is released when sharing stops.
+
+The link stays valid until you press **Stop sharing**, choose another file or stop the server. Stopping also interrupts downloads in flight. An interrupted download can be resumed from the same link if the phone browser supports HTTP Range.
+
+## Phone to Mac
+
+1. Open the **To Mac** tab. A one-time link is created and shown as a QR code.
+2. Scan it with the phone camera, choose a file and tap **Send to Mac**.
+3. The file is saved to `~/Downloads`. If the name is taken, a numeric suffix is added. **Show in Finder** reveals it.
+
+The link accepts one upload and must be used within five minutes. A canceled or interrupted upload leaves nothing behind.
+
+## Network and security
+
+- The control page listens on loopback only. Phone traffic uses a separate port on the Mac's private IPv4 address; ports are assigned at every start.
+- Transfers use plain HTTP, so use a trusted network. Anyone on the network who has the link can download the shared file while it is active.
+- If the Mac has several networks, pick the right address from the list printed at start:
+
+  ```sh
+  LAN_IP=192.168.1.42 npm start
+  ```
+
+- If the phone cannot connect, check that both devices are on the same network, that the network does not isolate clients (guest networks often do) and that the macOS firewall allows incoming connections for Node.js.
+
+## Development
+
+```sh
+npm run dev
+```
+
+Opens the app at the fixed address http://127.0.0.1:43127/. Saving `bidirectional/index.html` reloads the open page within a second and keeps the active share. Saving server code (`bidirectional/mobile-server.cjs`, `bidirectional/receive.cjs`) restarts the server, which revokes links and interrupts transfers. Running the command again while it is active prints the address of the running instance.
+
+On this Mac a dev instance may also run in the background under launchd as `local.mac-android-file-transfer.main43127`:
+
+```sh
+launchctl kickstart -k "gui/$(id -u)/local.mac-android-file-transfer.main43127"
+```
+
+```sh
+launchctl remove local.mac-android-file-transfer.main43127
+```
+
+The first command restarts it, the second stops it.
+
+## Layout
+
+- `bidirectional/mobile-server.cjs` — server: control page, sharing, drag-and-drop staging.
+- `bidirectional/receive.cjs` — phone-to-Mac uploads and the phone page renderer.
+- `bidirectional/index.html` — page for the Mac.
+- `bidirectional/receive.html` — page for the phone (upload, download and expired-link views).
+- `vendor/QRCode` — QR code generator.

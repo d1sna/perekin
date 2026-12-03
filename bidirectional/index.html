@@ -1,0 +1,431 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>File transfer</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f9;--glow:#d9e6ff;--card:#fff;--raised:#fff;--text:#101a2c;--muted:#5d6b80;--line:#e1e7f0;--soft:#f3f6fb;--accent:#1f6feb;--accent-hover:#195fd0;--accent-ink:#fff;--accent-soft:#e8f0ff;--ok:#0c7f57;--ok-soft:#e2f6ed;--warn:#a55208;--warn-soft:#fdf1dd;--danger:#c33535;--danger-soft:#fdecec;--shadow:0 1px 2px #1b2b4a0d,0 16px 48px #1b2b4a1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1017;--glow:#13233f;--card:#151c27;--raised:#2b3648;--text:#e9eef6;--muted:#98a5b8;--line:#283244;--soft:#1c2533;--accent:#4d94ff;--accent-hover:#6aa6ff;--accent-ink:#06142b;--accent-soft:#182a47;--ok:#42d19a;--ok-soft:#11301f;--warn:#f0b35a;--warn-soft:#38290f;--danger:#ff8080;--danger-soft:#3a191b;--shadow:0 1px 2px #0006,0 16px 48px #0009}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 16px;color:var(--text);background:radial-gradient(60% 50% at 20% 0%,var(--glow),transparent 70%),radial-gradient(50% 45% at 100% 100%,var(--glow),transparent 70%),var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+p,h1,h2{margin:0}
+
+.card{position:relative;width:min(100%,440px);min-height:644px;display:flex;flex-direction:column;gap:20px;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);transition:box-shadow .15s,border-color .15s}
+.card.dragging{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft),var(--shadow)}
+
+.head{display:flex;align-items:center;gap:12px}
+.logo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--accent);color:var(--accent-ink)}
+.logo svg{width:22px;height:22px}
+.titles{flex:1;min-width:0}
+h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
+.sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub.offline{color:var(--danger)}
+.languages{flex:none;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--soft)}
+.languages button{padding:4px 8px;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted)}
+.languages button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 2px #0000001f}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--soft)}
+.tabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:38px;border-radius:10px;font-weight:600;color:var(--muted);transition:background .15s,color .15s}
+.tabs button:hover:not(:disabled){color:var(--text)}
+.tabs button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 3px #00000021}
+.tabs button:disabled{opacity:.5}
+.tabs svg{width:16px;height:16px}
+.tabs button[data-live]::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+
+.panel{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+.panel>section{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+
+.dropzone{flex:1;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 20px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:20px;background:var(--soft);transition:background .15s,border-color .15s}
+.dropzone:hover:not(:disabled),.card.dragging .dropzone{background:var(--accent-soft);border-color:var(--accent)}
+.dropzone:disabled{opacity:.7}
+.badge{display:grid;place-items:center;width:64px;height:64px;margin-bottom:10px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.dropzone .badge{background:var(--raised);box-shadow:0 1px 3px #0000001a}
+.badge svg{width:28px;height:28px}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.lead{font-size:17px;font-weight:650;letter-spacing:-.01em}
+.hint{font-size:14px;color:var(--muted);max-width:300px;overflow-wrap:anywhere}
+
+.qr{flex:none;width:204px;height:204px;padding:8px;border-radius:18px;background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px #0000000f}
+.qr img{display:block;width:100%;height:100%}
+
+.file{align-self:stretch;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--soft);text-align:left}
+.file-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--raised);color:var(--accent)}
+.file-icon svg{width:20px;height:20px}
+.file-text{min-width:0;flex:1}
+.file-name{font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.file-size{font-size:13px;color:var(--muted)}
+
+.transfer{align-self:stretch;display:grid;gap:8px}
+.state{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:550;color:var(--muted)}
+.state::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.55}
+.state[data-kind=live]{color:var(--accent)}
+.state[data-kind=live]::before{opacity:1;animation:pulse 1.4s ease-in-out infinite}
+.state[data-kind=ok]{color:var(--ok)}.state[data-kind=ok]::before{opacity:1}
+.state[data-kind=warn]{color:var(--warn)}.state[data-kind=warn]::before{opacity:1}
+@keyframes pulse{50%{opacity:.25}}
+.bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);transition:width .3s}
+
+.actions{align-self:stretch;display:flex;gap:8px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 10px;border-radius:12px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--text);transition:background .15s,color .15s}
+.btn:hover:not(:disabled){background:color-mix(in srgb,var(--soft) 80%,var(--muted))}
+.btn svg{flex:none;width:16px;height:16px}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover:not(:disabled){background:var(--accent-hover)}
+.btn.danger{color:var(--danger)}
+.btn.danger:hover:not(:disabled){background:var(--danger-soft)}
+.btn:disabled{opacity:.55}
+.btn.done{color:var(--ok)}
+
+.notice{padding:10px 12px;border-radius:12px;font-size:14px;text-align:center;background:var(--warn-soft);color:var(--warn)}
+.notice:empty{display:none}
+.notice.info{background:var(--soft);color:var(--muted)}
+.panel>section>.actions{margin-top:6px}
+.foot{font-size:13px;color:var(--muted);text-align:center}
+@media(max-width:420px){body{padding:12px}.card{padding:18px;border-radius:22px;min-height:620px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<main class="card">
+<header class="head">
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5"/></svg></span>
+  <div class="titles"><h1 data-t="File transfer"></h1><p class="sub" id="network"></p></div>
+  <div class="languages" role="group" aria-label="Language"><button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
+</header>
+<nav class="tabs" data-t-label="Transfer direction">
+  <button type="button" id="sendTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg><span data-t="To phone"></span></button>
+  <button type="button" id="receiveTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg><span data-t="To Mac"></span></button>
+</nav>
+
+<div class="panel" id="sendPanel">
+  <section id="pick">
+    <button type="button" class="dropzone" id="file">
+      <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+      <span class="lead" id="pickLead"></span>
+      <span class="hint" id="pickHint"></span>
+    </button>
+  </section>
+  <section id="prepare" hidden>
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+    <h2 class="lead" data-t="Preparing the file"></h2>
+    <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="prepareName"></p><p class="file-size" id="prepareSize"></p></div></div>
+    <div class="transfer"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="prepareBar"><i></i></div><p class="state" data-kind="live" id="percent"></p></div>
+    <div class="actions"><button type="button" class="btn" id="abort" data-t="Cancel"></button></div>
+  </section>
+  <section id="share" hidden>
+    <div class="qr"><img id="sendQr" alt="" data-t-alt="QR code"></div>
+    <p class="hint" data-t="Scan with the phone camera, then tap Download"></p>
+    <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="sendFileName"></p><p class="file-size" id="sendFileSize"></p></div></div>
+    <div class="transfer"><p class="state" id="sendState" role="status"></p><div class="bar" id="sendBar" hidden><i></i></div></div>
+    <div class="actions"><button type="button" class="btn" id="copySend"></button><button type="button" class="btn danger" id="cancel" data-t="Stop sharing"></button></div>
+  </section>
+  <p class="notice" role="status" id="status"></p>
+</div>
+
+<div class="panel" id="receivePanel" hidden>
+  <section id="receiveIdle">
+    <span class="badge" id="receiveBadge" aria-hidden="true"></span>
+    <h2 class="lead" id="receiveTitle"></h2>
+    <p class="hint" id="receiveInfo" role="status"></p>
+    <div class="actions"><button type="button" class="btn" id="reveal" data-t="Show in Finder" hidden></button><button type="button" class="btn primary" id="reopenReceive"></button></div>
+  </section>
+  <section id="receiveWaiting" hidden>
+    <div class="qr"><img id="receiveQr" alt="" data-t-alt="QR code"></div>
+    <p class="hint" data-t="Scan with the phone camera and choose a file. It will be saved to Downloads."></p>
+    <div class="transfer"><p class="state" data-kind="live" id="receiveCountdown"></p></div>
+    <div class="actions"><button type="button" class="btn" id="copyReceive"></button><button type="button" class="btn danger" data-cancel-receive data-t="Cancel"></button></div>
+  </section>
+  <section id="receiveSaving" hidden>
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg></span>
+    <h2 class="lead" data-t="Receiving the file"></h2>
+    <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="receiveName"></p><p class="file-size" id="receiveSize"></p></div></div>
+    <div class="transfer"><div class="bar" id="receiveBar"><i></i></div><p class="state" data-kind="live" id="receivePercent" role="status"></p></div>
+    <div class="actions"><button type="button" class="btn danger" data-cancel-receive data-t="Cancel"></button></div>
+  </section>
+  <p class="notice" role="status" id="receiveStatus"></p>
+</div>
+<p class="foot" data-t="Both devices must be on the same Wi-Fi network."></p>
+</main>
+<script>
+const ru={
+  'File transfer':'Передача файлов','Transfer direction':'Направление передачи','To phone':'На телефон','To Mac':'На Mac',
+  'This Mac: {host}':'Этот Mac: {host}','The local server is not responding':'Локальный сервер не отвечает',
+  'Choose a file':'Выбрать файл','or drop it anywhere in this window':'или перетащите его в это окно',
+  'Drop the file to send it':'Отпустите файл, чтобы отправить','Pick the file in the system dialog':'Выберите файл в системном окне',
+  'The dialog may open behind this window.':'Окно может открыться позади браузера.',
+  'Preparing the file':'Подготовка файла','Finishing…':'Завершаем…','Cancel':'Отменить','{pct}%':'{pct} %',
+  'Scan with the phone camera, then tap Download':'Наведите камеру телефона на код и нажмите «Скачать»',
+  'Waiting for the phone':'Ждём телефон','Opened on the phone':'Открыто на телефоне',
+  'Downloading · {pct}%':'Скачивается · {pct} %','Downloaded':'Скачано',
+  'Download paused, the phone can resume it':'Скачивание прервано, телефон может его продолжить',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','QR code':'QR-код',
+  'Could not copy the link.':'Не удалось скопировать ссылку.',
+  'Could not open the file. Choose it again.':'Не удалось открыть файл. Выберите его снова.',
+  'Preparation canceled.':'Подготовка отменена.','Not enough free space on the Mac.':'На Mac недостаточно свободного места.',
+  'Could not prepare the file. Try again.':'Не удалось подготовить файл. Попробуйте снова.',
+  'Drop one file at a time.':'Перетащите только один файл.','Choose a file, not a folder.':'Выберите файл, а не папку.',
+  'Sharing stopped.':'Передача остановлена.','Could not stop sharing. Try again.':'Не удалось остановить передачу. Попробуйте снова.',
+  'A download is in progress. Stop sharing first.':'Идёт скачивание. Сначала остановите передачу.',
+  'Another operation is in progress.':'Сначала завершите текущую операцию.',
+  'Both devices must be on the same Wi-Fi network.':'Оба устройства должны быть в одной сети Wi-Fi.',
+  'Scan with the phone camera and choose a file. It will be saved to Downloads.':'Наведите камеру телефона на код и выберите файл. Он сохранится в «Загрузки».',
+  'Link expires in {time}':'Ссылка действует ещё {time}','Receiving the file':'Получаем файл','Receiving · {pct}%':'Получено {pct} %',
+  'Ready to receive':'Готово к приёму','Open a one-time link and scan it with the phone.':'Откройте одноразовую ссылку и отсканируйте её телефоном.',
+  'Start receiving':'Открыть приём','File received':'Файл получен','Saved to Downloads as “{name}”.':'Сохранён в «Загрузки» как «{name}».',
+  'Show in Finder':'Показать в Finder','Receive another file':'Получить ещё файл','Link expired':'Срок ссылки истёк',
+  'Nobody used the link within five minutes.':'Ссылкой не воспользовались в течение пяти минут.',
+  'Not enough space':'Недостаточно места','There is not enough free space in Downloads.':'В «Загрузках» недостаточно свободного места.',
+  'Transfer interrupted':'Передача прервалась','The file was not saved. Start receiving again.':'Файл не сохранён. Откройте приём заново.',
+  'Could not reach the local server.':'Нет связи с локальным сервером.'
+}
+const icons={
+  inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+}
+const $=id=>document.getElementById(id)
+const langKey='local-transfer-language'
+function initialLanguage(){
+  try{const saved=localStorage.getItem(langKey);if(saved==='ru'||saved==='en')return saved}catch{}
+  return /^ru(?:-|$)/i.test(navigator.languages?.[0]||navigator.language||'')?'ru':'en'
+}
+let lang=initialLanguage()
+const t=(key,vars={})=>((lang==='ru'&&ru[key])||key).replace(/\{(\w+)\}/g,(_,k)=>vars[k]??'')
+function sizeLabel(bytes){
+  const units=lang==='ru'?['Б','КБ','МБ','ГБ','ТБ']:['B','KB','MB','GB','TB']
+  const index=Math.min(4,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1000)))
+  return (bytes/1000**index).toLocaleString(lang,{maximumFractionDigits:index?1:0})+' '+units[index]
+}
+const qrSrc=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+function setQr(img,svg){if(img.dataset.svg!==svg){img.dataset.svg=svg;img.src=qrSrc(svg)}}
+function setBar(bar,pct){bar.firstElementChild.style.width=pct+'%'}
+
+const state={host:'',share:null,receive:{phase:'off'}}
+const copied={}
+const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
+let tabName='send',notice=null,picking=false,preparation=null,offline=false,loaded=false,epoch=0,timer
+
+function shareStatus(share){
+  const size=Number(share.size)
+  const pct=size?Math.min(100,Math.floor(share.delivered/size*100)):100
+  if(share.active)return {kind:'live',text:t('Downloading · {pct}%',{pct}),pct}
+  if(share.delivered>=size&&share.delivered>0)return {kind:'ok',text:t('Downloaded')}
+  if(share.delivered>0)return {kind:'warn',text:t('Download paused, the phone can resume it'),pct}
+  if(share.opened)return {kind:'live',text:t('Opened on the phone')}
+  return {kind:'idle',text:t('Waiting for the phone')}
+}
+function copyButton(button,which){
+  const done=copied[which]
+  button.classList.toggle('done',!!done)
+  button.innerHTML=(done?icons.check:icons.copy)+'<span></span>'
+  button.lastElementChild.textContent=t(done?'Link copied':'Copy link')
+}
+function render(){
+  document.documentElement.lang=lang
+  document.title=t('File transfer')
+  for(const node of document.querySelectorAll('[data-t]'))node.textContent=t(node.dataset.t)
+  for(const node of document.querySelectorAll('[data-t-label]'))node.setAttribute('aria-label',t(node.dataset.tLabel))
+  for(const node of document.querySelectorAll('[data-t-alt]'))node.alt=t(node.dataset.tAlt)
+  for(const button of document.querySelectorAll('[data-lang]'))button.setAttribute('aria-pressed',String(button.dataset.lang===lang))
+  $('network').textContent=offline?t('The local server is not responding'):state.host?t('This Mac: {host}',{host:state.host}):''
+  $('network').classList.toggle('offline',offline)
+
+  const {share,receive}=state,sending=tabName==='send'
+  $('sendPanel').hidden=!sending;$('receivePanel').hidden=sending
+  $('sendTab').setAttribute('aria-pressed',String(sending));$('receiveTab').setAttribute('aria-pressed',String(!sending))
+  $('receiveTab').disabled=!!preparation
+  $('sendTab').toggleAttribute('data-live',!sending&&!!share)
+  $('receiveTab').toggleAttribute('data-live',sending&&['waiting','saving'].includes(receive.phase))
+
+  $('pick').hidden=!!share||!!preparation;$('prepare').hidden=!preparation;$('share').hidden=!share||!!preparation
+  const dragging=document.querySelector('.card').classList.contains('dragging')
+  $('file').disabled=picking||!loaded
+  $('pickLead').textContent=t(dragging?'Drop the file to send it':picking?'Pick the file in the system dialog':'Choose a file')
+  $('pickHint').textContent=dragging?'':t(picking?'The dialog may open behind this window.':'or drop it anywhere in this window')
+  if(preparation){
+    $('prepareName').textContent=preparation.name;$('prepareSize').textContent=sizeLabel(preparation.size)
+    setBar($('prepareBar'),preparation.pct);$('prepareBar').setAttribute('aria-valuenow',preparation.pct)
+    $('percent').textContent=preparation.pct===100?t('Finishing…'):t('{pct}%',{pct:preparation.pct})
+    $('abort').disabled=preparation.cancelled
+  }
+  if(share){
+    setQr($('sendQr'),share.svg)
+    $('sendFileName').textContent=share.name;$('sendFileSize').textContent=sizeLabel(Number(share.size))
+    const status=shareStatus(share)
+    $('sendState').textContent=status.text;$('sendState').dataset.kind=status.kind
+    $('sendBar').hidden=status.pct===undefined
+    if(status.pct!==undefined)setBar($('sendBar'),status.pct)
+    copyButton($('copySend'),'send')
+  }
+  $('status').textContent=notice&&notice.tab==='send'?t(notice.key):''
+  $('status').classList.toggle('info',!!notice&&neutral.has(notice.key))
+  $('receiveStatus').textContent=notice&&notice.tab==='receive'?t(notice.key):''
+
+  const waiting=receive.phase==='waiting',saving=receive.phase==='saving'
+  $('receiveIdle').hidden=waiting||saving;$('receiveWaiting').hidden=!waiting;$('receiveSaving').hidden=!saving
+  if(waiting){
+    setQr($('receiveQr'),receive.svg)
+    const left=receive.expiresIn??0
+    $('receiveCountdown').textContent=t('Link expires in {time}',{time:Math.floor(left/60)+':'+String(left%60).padStart(2,'0')})
+    copyButton($('copyReceive'),'receive')
+  }else if(saving){
+    const size=Number(receive.size),pct=size?Math.min(100,Math.floor(receive.bytes/size*100)):0
+    $('receiveName').textContent=receive.name;$('receiveSize').textContent=sizeLabel(size)
+    setBar($('receiveBar'),pct);$('receivePercent').textContent=t('Receiving · {pct}%',{pct})
+  }else{
+    const views={
+      done:['ok','File received',t('Saved to Downloads as “{name}”.',{name:receive.name}),'Receive another file'],
+      expired:['warn','Link expired',t('Nobody used the link within five minutes.'),'Start receiving'],
+      space:['warn','Not enough space',t('There is not enough free space in Downloads.'),'Start receiving'],
+      failed:['warn','Transfer interrupted',t('The file was not saved. Start receiving again.'),'Start receiving']
+    }
+    const [kind,title,info,action]=views[receive.phase]||['inbox','Ready to receive',t('Open a one-time link and scan it with the phone.'),'Start receiving']
+    const badge=$('receiveBadge')
+    if(badge.dataset.kind!==kind){badge.dataset.kind=kind;badge.className='badge'+(kind==='inbox'?'':' '+kind);badge.innerHTML=icons[kind]}
+    $('receiveTitle').textContent=t(title);$('receiveInfo').textContent=info
+    $('reopenReceive').textContent=t(action);$('reveal').hidden=receive.phase!=='done'
+  }
+}
+function say(key,tab=tabName){notice=key?{key,tab}:null;render()}
+
+async function refresh(){
+  clearTimeout(timer)
+  const mine=epoch
+  try{
+    const response=await fetch('/state',{cache:'no-store'})
+    if(!response.ok)throw Error()
+    const next=await response.json()
+    if(mine===epoch){Object.assign(state,next);offline=false;loaded=true;render()}
+  }catch{if(mine===epoch){offline=true;render()}}
+  finally{clearTimeout(timer);timer=setTimeout(refresh,1000)}
+}
+// Results of polls started before a local action are stale, so each action bumps the epoch.
+async function post(path,headers={}){
+  epoch++
+  try{return await fetch(path,{method:'POST',headers,cache:'no-store'})}
+  finally{epoch++}
+}
+
+async function select(){
+  if(picking||preparation)return
+  picking=true;say('')
+  try{
+    const response=await post('/share',{'X-Lang':lang})
+    if(response.status===204)return
+    if(!response.ok)throw Error()
+    state.share=await response.json()
+  }catch{say('Could not open the file. Choose it again.','send')}
+  finally{picking=false;render();refresh()}
+}
+function uploadFile(file,task){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest()
+    task.xhr=xhr
+    xhr.open('POST','/drop/body')
+    xhr.setRequestHeader('X-Upload-Key',task.key)
+    xhr.responseType='json'
+    xhr.upload.onprogress=event=>{task.pct=event.total?Math.round(event.loaded*100/event.total):0;render()}
+    xhr.onload=()=>xhr.status===200?resolve(xhr.response):reject(Error(xhr.status))
+    xhr.onerror=()=>reject(Error('network'))
+    xhr.onabort=()=>reject(Error('cancel'))
+    xhr.send(file)
+  })
+}
+async function prepare(file){
+  const task={cancelled:false,name:file.name,size:file.size,pct:0}
+  preparation=task;tabName='send';say('')
+  epoch++
+  try{
+    const response=await fetch('/drop/start',{method:'POST',headers:{'X-Size':String(file.size),'X-Name':encodeURIComponent(file.name)}})
+    if(!response.ok)throw Error(response.status)
+    task.key=await response.text()
+    if(task.cancelled)throw Error('cancel')
+    const share=await uploadFile(file,task)
+    if(task.cancelled)throw Error('cancel')
+    state.share=share
+  }catch(error){
+    if(task.key)await fetch('/drop/abort',{method:'POST',headers:{'X-Upload-Key':task.key}}).catch(()=>{})
+    state.share=null
+    notice={tab:'send',key:task.cancelled?'Preparation canceled.':error.message==='507'?'Not enough free space on the Mac.':error.message==='409'?'Another operation is in progress.':'Could not prepare the file. Try again.'}
+  }finally{preparation=null;epoch++;render();refresh()}
+}
+$('abort').onclick=()=>{
+  if(!preparation)return
+  preparation.cancelled=true
+  preparation.xhr?.abort()
+  render()
+}
+async function stopSharing(){
+  const response=await post('/cancel')
+  if(!response.ok)throw Error()
+  state.share=null
+}
+$('cancel').onclick=async()=>{
+  try{await stopSharing();say('Sharing stopped.','send')}
+  catch{say('Could not stop sharing. Try again.','send')}
+  refresh()
+}
+$('file').onclick=select
+
+const card=document.querySelector('.card')
+for(const type of ['dragenter','dragover','dragleave','drop']){
+  window.addEventListener(type,async event=>{
+    if(!event.dataTransfer?.types.includes('Files')&&!event.dataTransfer?.files.length)return
+    event.preventDefault()
+    if(type==='dragleave'){if(!event.relatedTarget){card.classList.remove('dragging');render()}return}
+    if(type!=='drop'){if(!card.classList.contains('dragging')){card.classList.add('dragging');render()}return}
+    card.classList.remove('dragging')
+    const files=event.dataTransfer.files
+    const folder=event.dataTransfer.items[0]?.webkitGetAsEntry?.()?.isDirectory
+    const file=files[0]
+    if(files.length!==1)return say('Drop one file at a time.','send')
+    if(folder)return say('Choose a file, not a folder.','send')
+    if(preparation||picking)return say('Another operation is in progress.','send')
+    if(state.share){
+      if(state.share.active){tabName='send';return say('A download is in progress. Stop sharing first.','send')}
+      try{await stopSharing()}catch{return say('Could not stop sharing. Try again.','send')}
+    }
+    prepare(file)
+  },true)
+}
+
+async function copyLink(which,link){
+  try{
+    await navigator.clipboard.writeText(link)
+    copied[which]=true;render()
+    setTimeout(()=>{copied[which]=false;render()},2000)
+  }catch{say('Could not copy the link.')}
+}
+$('copySend').onclick=()=>state.share&&copyLink('send',state.share.url+'/view')
+$('copyReceive').onclick=()=>state.receive.url&&copyLink('receive',state.receive.url)
+
+async function receiveAction(action){
+  say('')
+  try{
+    const response=await post('/receive/'+action)
+    if(!response.ok&&response.status!==409)throw Error()
+    if(response.status===204&&action==='cancel')state.receive={phase:'off'}
+    else if(response.ok&&response.status===200)state.receive=await response.json()
+  }catch{say('Could not reach the local server.','receive')}
+  render();refresh()
+}
+function tab(name){
+  if(preparation)return
+  tabName=name;notice=null;render()
+  if(name==='receive'&&loaded&&state.receive.phase==='off')receiveAction('start')
+}
+$('sendTab').onclick=()=>tab('send');$('receiveTab').onclick=()=>tab('receive')
+$('reopenReceive').onclick=()=>receiveAction('start')
+$('reveal').onclick=()=>receiveAction('reveal')
+for(const button of document.querySelectorAll('[data-cancel-receive]'))button.onclick=()=>receiveAction('cancel')
+for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{
+  lang=button.dataset.lang
+  try{localStorage.setItem(langKey,lang)}catch{}
+  render()
+}
+render();refresh()
+</script></body></html>
