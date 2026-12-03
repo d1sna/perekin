@@ -101,8 +101,8 @@ html.app button{cursor:default}
   <div class="languages" role="group" aria-label="Language"><button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
 </header>
 <nav class="tabs" data-t-label="Transfer direction">
-  <button type="button" id="sendTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg><span data-t="To phone"></span></button>
-  <button type="button" id="receiveTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg><span data-t="To Mac"></span></button>
+  <button type="button" id="sendTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg><span data-t="Send"></span></button>
+  <button type="button" id="receiveTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg><span data-t="Receive"></span></button>
 </nav>
 
 <div class="panel" id="sendPanel">
@@ -122,7 +122,7 @@ html.app button{cursor:default}
   </section>
   <section id="share" hidden>
     <div class="qr"><img id="sendQr" alt="" data-t-alt="QR code"></div>
-    <p class="hint" data-t="Scan with the phone camera, then tap Download"></p>
+    <p class="hint" data-t="Scan the code with the other device, then tap Download"></p>
     <div class="file"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="file-text"><p class="file-name" id="sendFileName"></p><p class="file-size" id="sendFileSize"></p></div></div>
     <div class="transfer"><p class="state" id="sendState" role="status"></p><div class="bar" id="sendBar" hidden><i></i></div></div>
     <div class="actions"><button type="button" class="btn" id="copySend"></button><button type="button" class="btn danger" id="cancel" data-t="Stop sharing"></button></div>
@@ -139,7 +139,7 @@ html.app button{cursor:default}
   </section>
   <section id="receiveWaiting" hidden>
     <div class="qr"><img id="receiveQr" alt="" data-t-alt="QR code"></div>
-    <p class="hint" data-t="Scan with the phone camera and choose a file. It will be saved to Downloads."></p>
+    <p class="hint" data-t="Scan the code with the other device and choose a file there. It will be saved to Downloads."></p>
     <div class="transfer"><p class="state" data-kind="live" id="receiveCountdown"></p></div>
     <div class="actions"><button type="button" class="btn" id="copyReceive"></button><button type="button" class="btn danger" data-cancel-receive data-t="Cancel"></button></div>
   </section>
@@ -156,16 +156,16 @@ html.app button{cursor:default}
 </main>
 <script>
 const ru={
-  '/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Transfer direction':'Направление передачи','To phone':'На телефон','To Mac':'На Mac',
+  '/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Transfer direction':'Направление передачи','Send':'Отправить','Receive':'Получить',
   'This Mac: {host}':'Этот Mac: {host}','The local server is not responding':'Локальный сервер не отвечает',
   'Choose a file':'Выбрать файл','or drop it anywhere in this window':'или перетащите его в это окно',
   'Drop the file to send it':'Отпустите файл, чтобы отправить','Pick the file in the system dialog':'Выберите файл в системном окне',
   'The dialog may open behind this window.':'Окно может открыться позади браузера.',
   'Preparing the file':'Подготовка файла','Finishing…':'Завершаем…','Cancel':'Отменить','{pct}%':'{pct} %',
-  'Scan with the phone camera, then tap Download':'Наведите камеру телефона на код и нажмите «Скачать»',
-  'Waiting for the phone':'Ждём телефон','Opened on the phone':'Открыто на телефоне',
-  'Downloading · {pct}%':'Скачивается · {pct} %','Downloaded':'Скачано',
-  'Download paused, the phone can resume it':'Скачивание прервано, телефон может его продолжить',
+  'Scan the code with the other device, then tap Download':'Отсканируйте код другим устройством и нажмите «Скачать»',
+  'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
+  'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
+  'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
   'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
   'Could not open the file. Choose it again.':'Не удалось открыть файл. Выберите его снова.',
@@ -173,12 +173,12 @@ const ru={
   'Could not prepare the file. Try again.':'Не удалось подготовить файл. Попробуйте снова.',
   'Drop one file at a time.':'Перетащите только один файл.','Choose a file, not a folder.':'Выберите файл, а не папку.',
   'Sharing stopped.':'Передача остановлена.','Could not stop sharing. Try again.':'Не удалось остановить передачу. Попробуйте снова.',
-  'A download is in progress. Stop sharing first.':'Идёт скачивание. Сначала остановите передачу.',
+  'A transfer is in progress. Stop sharing first.':'Идёт передача. Сначала остановите её.',
   'Another operation is in progress.':'Сначала завершите текущую операцию.',
   'Both devices must be on the same Wi-Fi network.':'Оба устройства должны быть в одной сети Wi-Fi.',
-  'Scan with the phone camera and choose a file. It will be saved to Downloads.':'Наведите камеру телефона на код и выберите файл. Он сохранится в «Загрузки».',
+  'Scan the code with the other device and choose a file there. It will be saved to Downloads.':'Отсканируйте код другим устройством и выберите на нём файл. Он сохранится в «Загрузки».',
   'Link expires in {time}':'Ссылка действует ещё {time}','Receiving the file':'Получаем файл','Receiving · {pct}%':'Получено {pct} %',
-  'Ready to receive':'Готово к приёму','Open a one-time link and scan it with the phone.':'Откройте одноразовую ссылку и отсканируйте её телефоном.',
+  'Ready to receive':'Готово к приёму','Open a one-time link and scan it with the other device.':'Откройте одноразовую ссылку и отсканируйте её другим устройством.',
   'Start receiving':'Открыть приём','File received':'Файл получен','Saved to Downloads as “{name}”.':'Сохранён в «Загрузки» как «{name}».',
   'Show in Finder':'Показать в Finder','Receive another file':'Получить ещё файл','Link expired':'Срок ссылки истёк',
   'Nobody used the link within five minutes.':'Ссылкой не воспользовались в течение пяти минут.',
@@ -223,28 +223,36 @@ function timeLeft(seconds){
   if(seconds<3600)return t('{n} min',{n:Math.round(seconds/60)})
   return t('{h} h {n} min',{h:Math.floor(seconds/3600),n:Math.round(seconds%3600/60)})
 }
-// Rate and time left for a byte counter that the state polls report, smoothed between polls.
+// Rate and time left are measured over the last few state polls, so one uneven poll does not skew them.
 const meters={}
-function pace(key,bytes,size){
+function sample(key,bytes){
   const now=performance.now()
-  let meter=meters[key]
-  if(!meter||bytes<meter.bytes)meter=meters[key]={time:now,bytes,rate:0}
-  else if(now-meter.time>=800){
-    const rate=(bytes-meter.bytes)/(now-meter.time)*1000
-    meter.rate=meter.rate?meter.rate*.6+rate*.4:rate
-    meter.time=now;meter.bytes=bytes
-  }
-  if(!meter.rate)return ''
-  return ' · '+sizeLabel(meter.rate)+t('/s')+' · '+t('{time} left',{time:timeLeft((size-bytes)/meter.rate)})
+  let points=meters[key]
+  if(!points||bytes<points[points.length-1].bytes)points=meters[key]=[]
+  points.push({time:now,bytes})
+  while(points.length>2&&now-points[0].time>6000)points.shift()
+}
+function pace(key,size){
+  const points=meters[key]
+  if(!points||points.length<3)return ''
+  const first=points[0],last=points[points.length-1],seconds=(last.time-first.time)/1000
+  if(seconds<1.5||last.bytes<=first.bytes)return ''
+  const rate=(last.bytes-first.bytes)/seconds
+  return ' · '+sizeLabel(rate)+t('/s')+' · '+t('{time} left',{time:timeLeft((size-last.bytes)/rate)})
+}
+function measure(){
+  const {share,receive}=state
+  if(share?.active)sample('send',Math.min(share.delivered,Number(share.size)));else delete meters.send
+  if(receive.phase==='saving')sample('receive',receive.bytes);else delete meters.receive
 }
 function shareStatus(share){
   const size=Number(share.size)
   const pct=size?Math.min(100,Math.floor(share.delivered/size*100)):100
-  if(share.active)return {kind:'live',text:t('Downloading · {pct}%',{pct})+pace('send:'+share.url,Math.min(share.delivered,size),size),pct}
-  if(share.delivered>=size&&share.delivered>0)return {kind:'ok',text:t('Downloaded')}
-  if(share.delivered>0)return {kind:'warn',text:t('Download paused, the phone can resume it'),pct}
-  if(share.opened)return {kind:'live',text:t('Opened on the phone')}
-  return {kind:'idle',text:t('Waiting for the phone')}
+  if(share.active)return {kind:'live',text:t('Sending · {pct}%',{pct})+pace('send',size),pct}
+  if(share.delivered>=size&&share.delivered>0)return {kind:'ok',text:t('File sent')}
+  if(share.delivered>0)return {kind:'warn',text:t('Transfer paused, the other device can resume it'),pct}
+  if(share.opened)return {kind:'live',text:t('Opened on the other device')}
+  return {kind:'idle',text:t('Waiting for the other device')}
 }
 function copyButton(button,which){
   const done=copied[which]
@@ -303,7 +311,7 @@ function render(){
   }else if(saving){
     const size=Number(receive.size),pct=size?Math.min(100,Math.floor(receive.bytes/size*100)):0
     $('receiveName').textContent=receive.name;$('receiveSize').textContent=sizeLabel(size)
-    setBar($('receiveBar'),pct);$('receivePercent').textContent=t('Receiving · {pct}%',{pct})+pace('receive:'+receive.name+receive.size,receive.bytes,size)
+    setBar($('receiveBar'),pct);$('receivePercent').textContent=t('Receiving · {pct}%',{pct})+pace('receive',size)
   }else{
     const views={
       done:['ok','File received',t('Saved to Downloads as “{name}”.',{name:receive.name}),'Receive another file'],
@@ -311,7 +319,7 @@ function render(){
       space:['warn','Not enough space',t('There is not enough free space in Downloads.'),'Start receiving'],
       failed:['warn','Transfer interrupted',t('The file was not saved. Start receiving again.'),'Start receiving']
     }
-    const [kind,title,info,action]=views[receive.phase]||['inbox','Ready to receive',t('Open a one-time link and scan it with the phone.'),'Start receiving']
+    const [kind,title,info,action]=views[receive.phase]||['inbox','Ready to receive',t('Open a one-time link and scan it with the other device.'),'Start receiving']
     const badge=$('receiveBadge')
     if(badge.dataset.kind!==kind){badge.dataset.kind=kind;badge.className='badge'+(kind==='inbox'?'':' '+kind);badge.innerHTML=icons[kind]}
     $('receiveTitle').textContent=t(title);$('receiveInfo').textContent=info
@@ -327,7 +335,7 @@ async function refresh(){
     const response=await fetch('/state',{cache:'no-store'})
     if(!response.ok)throw Error()
     const next=await response.json()
-    if(mine===epoch){Object.assign(state,next);offline=false;loaded=true;render()}
+    if(mine===epoch){Object.assign(state,next);measure();offline=false;loaded=true;render()}
   }catch{if(mine===epoch){offline=true;render()}}
   finally{clearTimeout(timer);timer=setTimeout(refresh,1000)}
 }
@@ -414,7 +422,7 @@ for(const type of ['dragenter','dragover','dragleave','drop']){
     if(folder)return say('Choose a file, not a folder.','send')
     if(preparation||picking)return say('Another operation is in progress.','send')
     if(state.share){
-      if(state.share.active){tabName='send';return say('A download is in progress. Stop sharing first.','send')}
+      if(state.share.active){tabName='send';return say('A transfer is in progress. Stop sharing first.','send')}
       try{await stopSharing()}catch{return say('Could not stop sharing. Try again.','send')}
     }
     prepare(file)

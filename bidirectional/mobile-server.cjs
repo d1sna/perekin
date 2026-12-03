@@ -40,7 +40,7 @@ const ip = process.env.LAN_IP || addresses.find(a => /^en\d+$/.test(a.name))?.ip
 if (!addresses.some(a => a.ip === ip)) {
   console.error(process.env.LAN_IP
     ? 'LAN_IP=' + process.env.LAN_IP + ' is not a private IPv4 address of this Mac. Available: ' + (addresses.map(a=>a.name+' '+a.ip).join(', ') || 'none')
-    : 'No local network found. Connect the Mac to Wi-Fi or to the phone hotspot and start again.')
+    : 'No local network found. Connect the Mac to Wi-Fi or to a phone hotspot and start again.')
   process.exit(1)
 }
 const {open} = require('node:fs/promises')
@@ -82,18 +82,33 @@ const lanOrigin = () => 'http://'+ip+':'+lan.address().port
 function createShare(fields) {
   const path = '/f/'+randomBytes(24).toString('base64url')
   const url = lanOrigin()+path
-  return {path, url, svg:qrSvg(url+'/view'), opened:false, active:0, delivered:0, ...fields}
+  const share = {path, url, svg:qrSvg(url+'/view'), opened:false, active:0, delivered:0, ...fields}
+  resetProgress(share)
+  return share
 }
 function shareState(share) {
   return {url:share.url, svg:share.svg, size:String(share.stat.size), name:basename(share.filename),
     opened:share.opened, active:share.active, delivered:share.delivered}
 }
-// Counts the bytes handed to the phone so the Mac page can show download progress.
-function counted(share) {
+// Progress is tracked per part of the file, not per request: mobile browsers download with several
+// parallel range requests and re-request parts, and each part of the file must count only once.
+const PART = 256 * 1024
+function resetProgress(share) {
+  share.parts = new Uint8Array(Math.ceil(Number(share.stat.size) / PART))
+  share.delivered = 0
+}
+function counted(share, offset) {
+  const size = Number(share.stat.size)
   return async function* (source) {
     for await (const chunk of source) {
       yield chunk
-      share.delivered += chunk.length
+      const last = Math.floor((offset + chunk.length - 1) / PART)
+      for (let part = Math.floor(offset / PART); part <= last; part++) {
+        if (share.parts[part]) continue
+        share.parts[part] = 1
+        share.delivered = Math.min(size, share.delivered + Math.min(PART, size - part * PART))
+      }
+      offset += chunk.length
     }
   }
 }
@@ -128,20 +143,20 @@ const lan = server(async (req,res) => {
     downloads.add(res)
     const options = range ? {start:Number(range.first),end:Number(range.last)} : {}
     // A download from the first byte with nothing else in flight is a fresh attempt.
-    if (!share.active && !options.start) share.delivered = 0
+    if (!share.active && !options.start) resetProgress(share)
     share.opened = true
     share.active++
     try {
       if (share.temp) {
         share.readers++
         try {
-          await pipeline(readTemporary(handle, options.start || 0, options.end ?? Number(stat.size)-1), counted(share), res)
+          await pipeline(readTemporary(handle, options.start || 0, options.end ?? Number(stat.size)-1), counted(share, options.start || 0), res)
         } finally {
           share.readers--
           if (share.retired) retire(share)
         }
       } else {
-        await pipeline(handle.createReadStream(options), counted(share), res)
+        await pipeline(handle.createReadStream(options), counted(share, options.start || 0), res)
       }
     } finally {
       share.active--
@@ -273,7 +288,7 @@ const ui = server(async (req,res) => {
     if (req.headers['x-file-path']) {
       filename = decodeURIComponent(req.headers['x-file-path'])
     } else {
-      const prompt = req.headers['x-lang'] === 'ru' ? 'Выберите файл для отправки на телефон' : 'Choose a file to send to the phone'
+      const prompt = req.headers['x-lang'] === 'ru' ? 'Выберите файл для отправки' : 'Choose a file to send'
       // Activating first keeps the dialog from opening behind the browser window.
       const script = 'try\nactivate\nreturn POSIX path of (choose file with prompt "'+prompt+'")\non error number -128\nreturn ""\nend try'
       const {stdout} = await execFile('/usr/bin/osascript',['-e',script])
@@ -301,5 +316,5 @@ ui.requestTimeout = 0 // Uploads use an inactivity timeout instead of a total du
 lan.listen(0,ip,() => ui.listen(uiPort,'127.0.0.1',() => {
   origin = 'http://127.0.0.1:'+ui.address().port
   console.log('Open on the Mac: '+origin+'/')
-  console.log('Phone network: '+ip+' (available addresses: '+addresses.map(a=>a.name+' '+a.ip).join(', ')+')')
+  console.log('Network for the other device: '+ip+' (available addresses: '+addresses.map(a=>a.name+' '+a.ip).join(', ')+')')
 }))

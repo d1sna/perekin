@@ -12,7 +12,7 @@ const partials=new Set()
 function json(res,state) {
   return res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(state))
 }
-// The phone page is one file; the mode and its data travel as attributes of <html>.
+// The page for the other device is one file; the mode and its data travel as attributes of <html>.
 function sendPage(res,code,mode,data={}) {
   const attrs=Object.entries(data).map(([key,value])=>' data-'+key+'="'+encodeURIComponent(value).replace(/'/g,'%27')+'"').join('')
   const html=readFileSync(join(__dirname,'receive.html'),'utf8').replace('data-mode="upload"','data-mode="'+mode+'"'+attrs)

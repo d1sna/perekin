@@ -3,7 +3,7 @@
 Send files straight from one device to another, without uploading them to a cloud. There are two ways to use it:
 
 - **Web version** — a static page for any two devices with a browser. Nothing to install.
-- **Local app for a Mac** — a small Node.js server on the Mac. The phone downloads and uploads over plain HTTP inside the local network, which is the fastest option for large files.
+- **Local app for a Mac** — a small Node.js server on the Mac. The other device (a phone, a tablet or another computer) downloads and uploads over plain HTTP inside the local network, which is the fastest option for large files.
 
 ## Web version
 
@@ -51,27 +51,27 @@ This creates `dist/AnyDrop.app`; move it to Applications and open it once. Build
 
 The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
 
-### Mac to phone
+### Sending from the Mac
 
-1. On the **To phone** tab click **Choose a file** and pick it in the macOS dialog, or drop a file anywhere in the window.
-2. Scan the QR code with the phone camera and tap **Download** on the page that opens.
-3. The Mac page shows whether the phone opened the link, the download progress and when it finished.
+1. On the **Send** tab click **Choose a file** and pick it in the macOS dialog, or drop a file anywhere in the window.
+2. Scan the QR code with the other device (or open the copied link there) and tap **Download** on the page that opens.
+3. The Mac page shows whether the other device opened the link, the progress with speed and time left, and when the transfer finished.
 
 A file picked in the dialog is read straight from disk: no copy is made and there is no size limit. Leave the original in place and unchanged until the download finishes. A dropped file is first copied to an anonymous temporary file, so it needs free space equal to its size; the copy is released when sharing stops.
 
-The link stays valid until you press **Stop sharing**, choose another file or stop the server. Stopping also interrupts downloads in flight. An interrupted download can be resumed from the same link if the phone browser supports HTTP Range.
+The link stays valid until you press **Stop sharing**, choose another file or stop the server. Stopping also interrupts downloads in flight. An interrupted download can be resumed from the same link if the browser on the other device supports HTTP Range.
 
-### Phone to Mac
+### Receiving on the Mac
 
-1. Open the **To Mac** tab. A one-time link is created and shown as a QR code.
-2. Scan it with the phone camera, choose a file and tap **Send to Mac**.
+1. Open the **Receive** tab. A one-time link is created and shown as a QR code.
+2. Scan it with the other device, choose a file there and tap **Send to Mac**.
 3. The file is saved to `~/Downloads`. If the name is taken, a numeric suffix is added. **Show in Finder** reveals it.
 
 The link accepts one upload and must be used within five minutes. A canceled or interrupted upload leaves nothing behind.
 
 ### Network and security
 
-- The control page listens on loopback only. Phone traffic uses a separate port on the Mac's private IPv4 address; ports are assigned at every start.
+- The control page listens on loopback only. Traffic of the other device uses a separate port on the Mac's private IPv4 address; ports are assigned at every start.
 - Transfers use plain HTTP, so use a trusted network. Anyone on the network who has the link can download the shared file while it is active.
 - If the Mac has several networks, pick the right address from the list printed at start:
 
@@ -79,7 +79,7 @@ The link accepts one upload and must be used within five minutes. A canceled or 
   LAN_IP=192.168.1.42 npm start
   ```
 
-- If the phone cannot connect, check that both devices are on the same network, that the network does not isolate clients (guest networks often do) and that the macOS firewall allows incoming connections for Node.js.
+- If the other device cannot connect, check that both devices are on the same network, that the network does not isolate clients (guest networks often do) and that the macOS firewall allows incoming connections for Node.js.
 
 ### Development
 
@@ -104,9 +104,9 @@ The first command restarts it, the second stops it.
 ## Layout
 
 - `bidirectional/mobile-server.cjs` — server: control page, sharing, drag-and-drop staging.
-- `bidirectional/receive.cjs` — phone-to-Mac uploads and the phone page renderer.
+- `bidirectional/receive.cjs` — uploads to the Mac and the renderer of the page for the other device.
 - `bidirectional/index.html` — page for the Mac.
-- `bidirectional/receive.html` — page for the phone (upload, download and expired-link views).
+- `bidirectional/receive.html` — page for the other device (upload, download and expired-link views).
 - `web/` — static peer-to-peer web version.
 - `packaging/mac/` and `scripts/build-mac-app.sh` — sources and build script of the Mac app.
 - `vendor/QRCode` — QR code generator.
