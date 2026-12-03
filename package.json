@@ -1,5 +1,5 @@
 {
-  "name": "mac-android-file-transfer",
+  "name": "direct-file-transfer",
   "private": true,
   "scripts": {
     "start": "node bidirectional/mobile-server.cjs",

@@ -150,7 +150,7 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 </main>
 <script>
 const ru={
-  'File transfer':'Передача файлов','Transfer direction':'Направление передачи','To phone':'На телефон','To Mac':'На Mac',
+  'File transfer':'Передача файлов','/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Transfer direction':'Направление передачи','To phone':'На телефон','To Mac':'На Mac',
   'This Mac: {host}':'Этот Mac: {host}','The local server is not responding':'Локальный сервер не отвечает',
   'Choose a file':'Выбрать файл','or drop it anywhere in this window':'или перетащите его в это окно',
   'Drop the file to send it':'Отпустите файл, чтобы отправить','Pick the file in the system dialog':'Выберите файл в системном окне',
@@ -209,10 +209,29 @@ const copied={}
 const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
 let tabName='send',notice=null,picking=false,preparation=null,offline=false,loaded=false,epoch=0,timer
 
+function timeLeft(seconds){
+  if(seconds<60)return t('{n} s',{n:Math.max(1,Math.round(seconds))})
+  if(seconds<3600)return t('{n} min',{n:Math.round(seconds/60)})
+  return t('{h} h {n} min',{h:Math.floor(seconds/3600),n:Math.round(seconds%3600/60)})
+}
+// Rate and time left for a byte counter that the state polls report, smoothed between polls.
+const meters={}
+function pace(key,bytes,size){
+  const now=performance.now()
+  let meter=meters[key]
+  if(!meter||bytes<meter.bytes)meter=meters[key]={time:now,bytes,rate:0}
+  else if(now-meter.time>=800){
+    const rate=(bytes-meter.bytes)/(now-meter.time)*1000
+    meter.rate=meter.rate?meter.rate*.6+rate*.4:rate
+    meter.time=now;meter.bytes=bytes
+  }
+  if(!meter.rate)return ''
+  return ' · '+sizeLabel(meter.rate)+t('/s')+' · '+t('{time} left',{time:timeLeft((size-bytes)/meter.rate)})
+}
 function shareStatus(share){
   const size=Number(share.size)
   const pct=size?Math.min(100,Math.floor(share.delivered/size*100)):100
-  if(share.active)return {kind:'live',text:t('Downloading · {pct}%',{pct}),pct}
+  if(share.active)return {kind:'live',text:t('Downloading · {pct}%',{pct})+pace('send:'+share.url,Math.min(share.delivered,size),size),pct}
   if(share.delivered>=size&&share.delivered>0)return {kind:'ok',text:t('Downloaded')}
   if(share.delivered>0)return {kind:'warn',text:t('Download paused, the phone can resume it'),pct}
   if(share.opened)return {kind:'live',text:t('Opened on the phone')}
@@ -275,7 +294,7 @@ function render(){
   }else if(saving){
     const size=Number(receive.size),pct=size?Math.min(100,Math.floor(receive.bytes/size*100)):0
     $('receiveName').textContent=receive.name;$('receiveSize').textContent=sizeLabel(size)
-    setBar($('receiveBar'),pct);$('receivePercent').textContent=t('Receiving · {pct}%',{pct})
+    setBar($('receiveBar'),pct);$('receivePercent').textContent=t('Receiving · {pct}%',{pct})+pace('receive:'+receive.name+receive.size,receive.bytes,size)
   }else{
     const views={
       done:['ok','File received',t('Saved to Downloads as “{name}”.',{name:receive.name}),'Receive another file'],

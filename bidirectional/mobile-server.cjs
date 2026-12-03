@@ -217,7 +217,7 @@ async function drop(req,res) {
   req.setTimeout(120000,()=>req.destroy())
   let handle
   try {
-    const path = join(tmpdir(),'mac-android-'+randomBytes(24).toString('hex'))
+    const path = join(tmpdir(),'file-transfer-'+randomBytes(24).toString('hex'))
     handle = await open(path,'wx+',0o600)
     await unlink(path) // macOS frees the storage even if the process is killed.
     if (pending !== upload) return
