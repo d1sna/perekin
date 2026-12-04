@@ -16,6 +16,10 @@ Open the page on the sending device. It lists the devices nearby at once: **Send
 
 After that the two devices stay connected and either side can send more files. A device that only waits for files just keeps the page open; it can also show its own QR code for the sender to scan.
 
+**First visit.** Instead of the working screen a new visitor gets a few short steps, one at a time, and each is answered once on that device: on a Mac the app (**Install** copies the install command and shows the three steps to run it in Terminal) and how sending through Share works; in Chrome or Edge on Windows, Linux and Android installing the site as an app; on an iPhone adding the site to the Home Screen; then notifications. **Continue on the site** answers them all.
+
+**Share menu.** Installed as an app from Chrome or Edge, the site registers as a share target: Share → Perekin in the system menu opens it with the files already chosen. The service worker keeps the shared files in IndexedDB for the page to pick up. Safari does not let sites receive shared files, so this does not work on an iPhone.
+
 **Known devices.** A device this browser has exchanged files with stays in the list as "offline" when it is away; devices that were only seen nearby are not remembered. Files sent to an offline device wait on the page and go as soon as that device opens Perekin.
 
 **Notifications.** When a Mac running the Perekin app is on the network, the start screen offers to turn notifications on. A page cannot send notifications itself, so they are delivered by that app: on every send the sending page asks it to notify the receiving device. A notification from the Mac's own file carries the file and starts the download when tapped; one sent on behalf of another device opens the site, where the files then arrive. Without a Mac app on the network nothing is notified and the receiving device is simply waited for. On an iPhone or iPad notifications work only after the site is added to the Home Screen.
@@ -55,7 +59,7 @@ curl -fsSL https://d1sna.github.io/perekin/install.sh | bash
 
 The script downloads the app from the latest release into Applications and opens it. The app runs its server on Node.js: one that is already installed (version 20 or newer) is used, otherwise the script fetches a private copy from nodejs.org into `~/Library/Application Support/Perekin/node` and checks its checksum. Running the line again updates the app.
 
-- The app is one small window with the devices that are online, the way AirDrop shows them: every device on the same network that has the web version open. Click a device and choose a file, or drop a file on it, and the file is offered to that device; when its user agrees, it downloads straight from the Mac at the speed of the local network.
+- The app is one small window styled after the macOS AirDrop sheet, with the devices that are online: every device on the same network that has the web version open. Click a device and choose a file, or drop a file on it, and the file is offered to that device; when its user agrees, it downloads straight from the Mac at the speed of the local network.
 - A file can also come first: drop it on the window or the Dock icon, or choose **Share → Perekin** in Finder, then click who gets it.
 - A device that allowed notifications is notified on every send, whether its site is open or not.
 - Devices the Mac has exchanged files with stay in the window as "offline" when they are away; clicking one opens the file dialog. If the device allowed notifications it is notified together with the file, otherwise the file is offered as soon as the device opens the site.

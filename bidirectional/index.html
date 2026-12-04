@@ -104,50 +104,115 @@ h1{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
 /* Inside the Mac app the card is the whole window: no page around it, room for the window buttons on top. */
 html.app{-webkit-user-select:none;user-select:none;cursor:default}
 html.app body{display:block;padding:0;background:var(--card)}
-html.app .card{width:100%;min-height:100vh;padding:46px 22px 20px;border:0;border-radius:0;box-shadow:none}
+html.app .card{width:100%;min-height:100vh;padding:22px 22px 20px;border:0;border-radius:0;box-shadow:none}
 html.app .card.dragging{box-shadow:inset 0 0 0 3px var(--accent)}
 html.app button{cursor:default}
 /* Compact view: only the devices that are online, the way AirDrop shows them. The classic view with the
    QR code and the receive tab stays one tap away. */
 #compact{display:none}
-html.compact .tabs,html.compact .panel,html.compact .foot{display:none!important}
-html.compact #compact{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
-html.compact .card{width:min(100%,360px);min-height:480px;gap:14px}
-html.app.compact .card{width:100%;min-height:100vh;padding:42px 18px 14px}
-.chip{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--accent-soft)}
+#cSub,#cThumb{display:none}
+/* Compact view, styled after the macOS AirDrop sheet: system colors, hairline separators, round device
+   tiles and a button bar at the bottom. Our radar stands in for the empty state. */
+:root{--mac-bg:var(--card);--mac-text:var(--text);--mac-muted:var(--muted);--mac-sep:var(--line);--mac-btn:var(--raised);--mac-btn-edge:var(--edge);--mac-avatar:var(--avatar);--mac-avatar-ink:#fff}
+html.compact .tabs,html.compact .panel,html.compact .foot,html.compact .languages,html.compact #network{display:none!important}
+html.compact body{background:var(--mac-bg);color:var(--mac-text);font-size:13px}
+html.compact .card{width:min(100%,380px);height:330px;min-height:0;gap:0;padding:18px 20px 0;background:var(--mac-bg);color:var(--mac-text);border-radius:12px}
+html.app.compact .card{width:100%;height:100vh;min-height:0;padding:18px 20px 0;border-radius:0}
+html.compact .head{gap:12px;padding-bottom:14px;border-bottom:1px solid var(--mac-sep)}
+html.compact .head .logo{width:48px;height:48px;border-radius:12px}
+html.compact .head .logo svg{width:26px;height:26px}
+html.compact h1{font-size:15px;font-weight:700;line-height:1.3}
+html.compact #cSub{display:block;font-size:13px;color:var(--mac-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.compact #cThumb:not([hidden]){display:grid}
+#cThumb{flex:none;place-items:center;width:56px;height:56px;border-radius:6px;overflow:hidden}
+#cThumb.qr-thumb{padding:3px;background:#fff;box-shadow:0 0 0 .5px #00000026}
+#cThumb.qr-thumb img{width:100%;height:100%;image-rendering:pixelated}
+#cThumb.file-thumb{position:relative;width:46px;color:var(--mac-muted)}
+#cThumb.file-thumb svg{width:46px;height:56px}
+#cThumb.file-thumb span{position:absolute;left:0;right:0;bottom:9px;font-size:9px;font-weight:700;letter-spacing:.02em;text-align:center;color:var(--mac-muted)}
+html.compact #compact{flex:1;display:flex;flex-direction:column;min-height:0}
+.c-body{flex:1;display:flex;flex-direction:column;justify-content:safe center;min-height:0;padding:12px 0}
+.chip{flex:none;display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:6px 6px 6px 12px;border-radius:8px;background:var(--mac-sep)}
 .chip-text{flex:1;min-width:0;text-align:left}
-.chip-name{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip-note{font-size:12px;color:var(--muted)}
-.chip .btn{flex:none;min-height:30px;padding:2px 10px;font-size:13px;border-radius:9px;background:var(--card)}
-.c-title{font-size:13px;font-weight:650;color:var(--muted);text-align:center}
-.grid{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px}
-.tile{width:102px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:16px;transition:background .15s}
-.tile:hover,.tile.over{background:var(--accent-soft)}
-.avatar{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--soft);color:var(--accent);transition:transform .15s}
-.tile.over .avatar{transform:scale(1.08)}
-.tile.away .avatar{color:var(--muted)}
-.avatar svg{width:28px;height:28px}
-.tile-name{max-width:100%;font-size:13px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.tile-note{font-size:11px;color:var(--muted);text-align:center;min-height:14px}
+.chip-note{font-size:12px;color:var(--mac-muted)}
+/* More devices than fit scroll inside the window, which keeps its size. */
+.grid{flex:0 1 auto;min-height:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:4px 8px;overflow-y:auto}
+.tile{width:92px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;border-radius:10px}
+.tile:hover,.tile.over{background:var(--mac-sep)}
+.avatar{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--mac-avatar);color:var(--mac-avatar-ink);transition:transform .15s}
+.tile.over .avatar{transform:scale(1.06)}
+.tile.away .avatar{opacity:.55}
+.avatar svg{width:30px;height:30px}
+.tile-name{max-width:100%;font-size:12px;font-weight:500;line-height:1.25;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tile-note{font-size:11px;color:var(--mac-muted);text-align:center;min-height:14px}
 .tile-note.ok{color:var(--ok)}.tile-note.live{color:var(--accent)}
-.c-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
-.c-empty .qr{width:112px;height:112px;padding:6px;border-radius:14px}
-.radar{position:relative;flex:none;width:54px;height:54px;margin:20px 0 14px;border-radius:50%;background:var(--accent-soft)}
+.c-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.c-empty .c-lead{font-size:17px;font-weight:700}
+.c-empty .c-hint{max-width:300px;font-size:13px;color:var(--mac-muted)}
+.radar{position:relative;flex:none;width:44px;height:44px;margin:16px 0 18px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:radar 2.4s ease-out infinite}
 .radar::after{animation-delay:1.2s}
 /* The rings grow past the dot, so the margins above keep them clear of the header and the title. */
 @keyframes radar{from{transform:scale(.6);opacity:.7}to{transform:scale(1.7);opacity:0}}
+html.compact #cNotice{margin:0 0 8px;font-size:12px}
+.c-bar{display:flex;align-items:center;gap:10px;margin:0 -20px;padding:12px 20px;border-top:1px solid var(--mac-sep)}
+.c-bar .c-link{font-size:13px;color:var(--accent);padding:4px 2px;border-radius:5px}
+.c-bar .c-link:hover{text-decoration:underline}
+.mac-btn{min-width:92px;padding:5px 16px;border-radius:7px;font-size:13px;font-weight:500;color:var(--mac-text);background:var(--mac-btn);box-shadow:var(--mac-btn-edge)}
+.mac-btn:active{filter:brightness(.92)}
 .c-spacer{flex:1}
 .linkish{align-self:center;padding:6px 10px;font-size:13px;font-weight:600;color:var(--accent);border-radius:8px}
 .linkish:hover{background:var(--accent-soft)}
 html:not(.compact) #toCompact{display:block}
 #toCompact{display:none;margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* macOS look shared by the site and the Mac app: system colors, hairline separators, flat controls,
+   the way the AirDrop sheet is drawn. */
+:root{--bg:#d6d6db;--glow:transparent;--card:#ececec;--raised:#fff;--text:#000000d9;--muted:#00000085;--line:#0000001a;--soft:#0000000d;--accent:#007aff;--accent-hover:#0062cc;--accent-ink:#fff;--accent-soft:#007aff1f;--ok:#1f9d4d;--ok-soft:#34c7591f;--warn:#b25f00;--warn-soft:#ff9f0a24;--danger:#d70015;--danger-soft:#ff3b301f;--shadow:0 0 0 .5px #0000002e,0 20px 50px #0000003d;--edge:0 0 0 .5px #00000026,0 1px 1px #0000001a;--avatar:linear-gradient(#d4d4d8,#b8b8bf)}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#2a2a2a;--raised:#ffffff21;--text:#ffffffe0;--muted:#ffffff8c;--line:#ffffff1f;--soft:#ffffff12;--accent:#0a84ff;--accent-hover:#409cff;--accent-ink:#fff;--accent-soft:#0a84ff2e;--ok:#32d74b;--ok-soft:#32d74b24;--warn:#ffb340;--warn-soft:#ff9f0a26;--danger:#ff6961;--danger-soft:#ff453a26;--shadow:0 0 0 .5px #ffffff26,0 20px 50px #00000080;--edge:0 0 0 .5px #ffffff14;--avatar:linear-gradient(#6b6b70,#4b4b50)}}
+body{background:var(--bg)}
+.card{border:0;border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
+.head{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.logo{border-radius:10px}
+h1{font-weight:700}
+.lead{font-weight:700}
+.languages,.tabs{gap:2px;padding:2px;border-radius:7px;background:var(--soft)}
+.languages button,.tabs button{border-radius:5px}
+.languages button[aria-pressed=true],.tabs button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:var(--edge)}
+.tabs button{height:28px;font-size:13px;font-weight:500}
+.btn{min-height:30px;padding:5px 14px;border-radius:7px;font-size:13px;font-weight:500;background:var(--raised);color:var(--text);box-shadow:var(--edge)}
+.btn:hover:not(:disabled){background:var(--raised);filter:brightness(.96)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.btn.primary:hover:not(:disabled){background:var(--accent-hover);filter:none}
+.btn.danger{color:var(--danger)}
+.btn.small{min-height:26px;padding:3px 12px;border-radius:6px;font-size:12px}
+.dropzone{border:1.5px dashed color-mix(in srgb,var(--muted) 45%,transparent);border-radius:10px;background:var(--soft)}
+.dropzone:hover:not(:disabled),.card.dragging .dropzone{background:var(--accent-soft);border-color:var(--accent)}
+.dropzone .badge{background:var(--raised);box-shadow:var(--edge)}
+.qr{border:0;border-radius:10px;box-shadow:var(--edge)}
+.notice{border-radius:8px;font-size:13px}
+.advice{border-radius:10px}
+.bar{background:var(--soft)}
+/* Phones get the same look with fingertip-sized controls. */
+@media(hover:none){.btn{min-height:44px;border-radius:10px;font-size:15px}.btn.small{min-height:34px;font-size:13px}.tabs button{height:36px}}
+html.app body{background:var(--card)}
+html.app .card{box-shadow:none}
+.near-list li,.file,.inbox-ask{border-radius:8px}
+.file-icon{border-radius:8px;box-shadow:var(--edge)}
+.near-list .btn{min-height:26px;padding:3px 12px;border-radius:6px;font-size:12px;background:var(--raised);color:var(--accent);box-shadow:var(--edge)}
+/* The site code in the header opens large on a click, so a phone can scan it. */
+#cThumb.qr-thumb{cursor:pointer}
+.qr-big{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;background:var(--card);text-align:center}
+.qr-big img{width:190px;height:190px;padding:8px;border-radius:10px;background:#fff;box-shadow:var(--edge);image-rendering:pixelated}
+.qr-big .c-lead{font-size:15px;font-weight:700;margin-top:4px}
+.qr-big .c-hint{font-size:13px;color:var(--muted)}
+.qr-big .mac-btn{margin-top:6px}
 </style></head><body>
 <main class="card">
 <header class="head">
   <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="17.6" r="2.1" fill="#fff"/><path d="M5.6 13.4Q7.6 7.2 11.6 6.3" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="0.01 3.3" opacity=".8"/><rect x="13" y="3.6" width="6.2" height="7.8" rx="1.4" transform="rotate(26 16.1 7.5)" fill="#fff"/><circle cx="19" cy="17.6" r="1.7" fill="none" stroke="#fff" stroke-width="1.7"/></svg></span>
-  <div class="titles"><h1 data-t="Perekin"></h1><p class="sub" id="network"></p></div>
+  <div class="titles"><h1 data-t="Perekin"></h1><p class="sub" id="network"></p><p id="cSub"></p></div>
+  <div id="cThumb" hidden></div>
   <div class="languages" role="group" aria-label="Language"><button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
 </header>
 <nav class="tabs" data-t-label="Transfer direction">
@@ -159,23 +224,31 @@ html:not(.compact) #toCompact{display:block}
   <div class="inbox-ask" id="inboxAsk" hidden><p id="inboxAskText"></p><div class="actions"><button type="button" class="btn" id="inboxDecline" data-t="Decline"></button><button type="button" class="btn primary" id="inboxAccept" data-t="Accept"></button></div></div>
   <ul class="near-list" id="inboxList"></ul>
 </div>
+<div class="qr-big" id="qrBig" hidden>
+  <img id="qrBigImg" alt="" data-t-alt="QR code">
+  <p class="c-lead" data-t="Scan with the phone camera"></p>
+  <p class="c-hint" id="qrBigUrl"></p>
+  <button type="button" class="mac-btn" id="qrBigDone" data-t="Done"></button>
+</div>
 <div id="compact">
-  <div class="chip" id="cChip" hidden>
-    <div class="chip-text"><p class="chip-name" id="cChipName"></p><p class="chip-note" id="cChipNote"></p></div>
-    <button type="button" class="btn" id="cChipCancel" data-t="Cancel"></button>
-  </div>
-  <p class="c-title" id="cTitle"></p>
-  <div class="grid" id="cGrid"></div>
-  <div class="c-empty" id="cEmpty">
-    <span class="radar" aria-hidden="true"></span>
-    <p class="lead" data-t="Looking for devices"></p>
-    <p class="hint" data-t="Open the site on the other device in this network and it will appear here."></p>
-    <div class="qr"><img id="siteQr" alt="" data-t-alt="QR code"></div>
-    <p class="hint" id="siteUrl"></p>
+  <div class="c-body">
+    <div class="chip tip" id="cTip" hidden>
+      <div class="chip-text"><p class="chip-note" data-t="Tip: in Finder, right-click a file → Share → Perekin."></p></div>
+      <button type="button" class="mac-btn" id="cTipDone" data-t="Got it"></button>
+    </div>
+    <div class="grid" id="cGrid"></div>
+    <div class="c-empty" id="cEmpty">
+      <span class="radar" aria-hidden="true"></span>
+      <p class="c-lead" data-t="Looking for devices"></p>
+      <p class="c-hint" id="cHint"></p>
+    </div>
   </div>
   <p class="notice" role="status" id="cNotice"></p>
-  <div class="c-spacer"></div>
-  <button type="button" class="linkish" id="toClassic" data-t="QR code and other ways"></button>
+  <div class="c-bar">
+    <button type="button" class="c-link" id="toClassic" data-t="QR code and other ways"></button>
+    <span class="c-spacer"></span>
+    <button type="button" class="mac-btn" id="cAction"></button>
+  </div>
 </div>
 <div class="panel" id="sendPanel">
   <section id="pick">
@@ -250,6 +323,9 @@ const ru={
   'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…',
   'Looking for devices':'Ищем устройства','Open the site on the other device in this network and it will appear here.':'Откройте сайт на другом устройстве в этой сети — оно появится здесь.',
   'QR code and other ways':'QR-код и другие способы','Back to devices':'Назад к устройствам','Tap a device to send it a file':'Нажмите на устройство, чтобы отправить файл',
+  'Tip: in Finder, right-click a file → Share → Perekin.':'Совет: в Finder правый клик по файлу → «Поделиться» → Perekin.','Got it':'Понятно',
+  'Open {site} on the other device in this network and it will appear here.':'Откройте {site} на другом устройстве в этой сети — оно появится здесь.','the site':'сайт','Close':'Закрыть',
+  'Scan with the phone camera':'Наведите камеру телефона','Done':'Готово',
   'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Waiting for the device…':'Ждём, когда устройство выйдет в сеть…','{name} is sending you a file':'{name} передаёт вам файл','{name} is sending you files':'{name} передаёт вам файлы','{n} files':'файлов: {n}','Open':'Открыть','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac is sending you a file':'Этот Mac передаёт вам файл','Download':'Скачать','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
@@ -965,7 +1041,7 @@ function setView(wanted){
   try{localStorage.setItem('perekin-view',compact?'compact':'classic')}catch{}
   document.documentElement.classList.toggle('compact',compact)
   // The app window follows the view: small for the device list, taller for the classic one.
-  nativeApp?.postMessage({size:compact?[360,500]:[440,770]})
+  nativeApp?.postMessage({size:compact?[380,330]:[440,770]})
   render()
 }
 function compactDevices(){
@@ -1002,21 +1078,38 @@ function pickDevice(device){
   if(!waiting){near.target=device;return select()}
   if(device.id)offerTo(device);else callDevice(device,share)
 }
+let tipSeen=false
+try{tipSeen=localStorage.getItem('perekin-tip-share')==='1'}catch{}
 function drawCompact(){
   if(!compact)return
   const share=state.share,devices=compactDevices()
-  $('cChip').hidden=!share
-  if(share){
-    $('cChipName').textContent=share.name
-    $('cChipNote').textContent=sizeLabel(Number(share.size))
+  const site=state.site.url.replace(/^https:\/\//,'').replace(/\/$/,'')
+  // The header works like the one of the AirDrop sheet: the file on the right once one is chosen,
+  // otherwise the code that opens the site on a phone.
+  $('cSub').textContent=share?share.name+' · '+sizeLabel(Number(share.size))
+    :offline?t('The local server is not responding'):state.host?t('This Mac: {host}',{host:state.host}):''
+  const thumb=$('cThumb'),kind=share?'file:'+share.name:'qr:'+state.site.svg
+  thumb.hidden=!share&&!state.site.svg
+  if(thumb.dataset.kind!==kind){
+    thumb.dataset.kind=kind
+    if(share){
+      const extension=(/\.([A-Za-z0-9]{1,5})$/.exec(share.name)?.[1]||'').toUpperCase()
+      thumb.className='file-thumb'
+      thumb.innerHTML='<svg viewBox="0 0 46 56" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 2.5h22l12.5 12.5V51a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 51V5A2.5 2.5 0 0 1 7 2.5z" fill="var(--mac-btn)"/><path d="M29 2.5V15h12.5"/></svg><span></span>'
+      thumb.querySelector('span').textContent=extension
+    }else if(state.site.svg){
+      thumb.className='qr-thumb'
+      thumb.innerHTML='<img alt="">'
+      setQr(thumb.firstChild,state.site.svg)
+    }
   }
-  $('cTitle').hidden=!devices.length
-  const waiting=share&&!Object.keys(near.asked).length&&!Object.keys(near.called).length
-  $('cTitle').textContent=t(waiting?'Choose who gets it':'Tap a device to send it a file')
+  $('cHint').textContent=t('Open {site} on the other device in this network and it will appear here.',{site:site||t('the site')})
+  // A one-time tip about the Share menu, shown once there is a device to send to.
+  $('cTip').hidden=!devices.length||!!share||tipSeen
   $('cEmpty').hidden=devices.length>0
   $('cGrid').hidden=!devices.length
-  if(state.site.svg)setQr($('siteQr'),state.site.svg)
-  $('siteUrl').textContent=state.site.url.replace(/^https:\/\//,'').replace(/\/$/,'')
+  $('cAction').hidden=!share&&!nativeApp
+  $('cAction').textContent=t(share?'Cancel':'Close')
   $('cNotice').textContent=notice?t(notice.key):''
   $('cNotice').classList.toggle('info',!!notice&&neutral.has(notice.key))
   const rows=devices.map(device=>[device.id||'',device.device||'',device.name,device.kind,...tileNote(device,share)])
@@ -1042,9 +1135,20 @@ addEventListener('dragover',event=>{
 for(const type of ['dragleave','drop'])addEventListener(type,()=>{for(const tile of document.querySelectorAll('.tile.over'))tile.classList.remove('over')},true)
 $('toClassic').onclick=()=>setView(false)
 $('toCompact').onclick=()=>setView(true)
-$('cChipCancel').onclick=()=>$('cancel').click()
+// Like the sheet it copies, the window has no title bar buttons: the bottom button cancels a chosen file or
+// closes the window, which keeps the app running.
+function showBigQr(open){
+  if(open&&!state.site.svg)return
+  if(open){setQr($('qrBigImg'),state.site.svg);$('qrBigUrl').textContent=state.site.url.replace(/^https:\/\//,'').replace(/\/$/,'')}
+  $('qrBig').hidden=!open
+}
+$('cThumb').onclick=()=>{if($('cThumb').className==='qr-thumb')showBigQr(true)}
+$('qrBigDone').onclick=()=>showBigQr(false)
+addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('qrBig').hidden)showBigQr(false)})
+$('cAction').onclick=()=>{if(state.share)$('cancel').click();else nativeApp?.postMessage({close:true})}
+$('cTipDone').onclick=()=>{tipSeen=true;try{localStorage.setItem('perekin-tip-share','1')}catch{};render()}
 document.documentElement.classList.toggle('compact',compact)
-if(!compact)nativeApp?.postMessage({size:[440,770]})
+nativeApp?.postMessage({size:compact?[380,330]:[440,770]})
 // Called by the Mac app after it shared a file dropped on its window or icon, or sent from the Share menu.
 // The file dialog of the app was closed without a choice: forget the device it was opened for.
 window.perekinPickCanceled=()=>{near.target=null}

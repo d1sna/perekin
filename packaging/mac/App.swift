@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let configuration = WKWebViewConfiguration()
     configuration.applicationNameForUserAgent = "PerekinApp"
     configuration.userContentController.add(self, name: "perekin")
-    page = PageView(frame: NSRect(x: 0, y: 0, width: 360, height: 500), configuration: configuration)
+    page = PageView(frame: NSRect(x: 0, y: 0, width: 380, height: 330), configuration: configuration)
     page.setValue(false, forKey: "drawsBackground")
     page.onFiles = { [weak self] urls, point in self?.share(urls[0].path, at: point) }
 
@@ -87,10 +87,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
     window.isReleasedWhenClosed = false
-    // Matches the card color of the page in both appearances, so there is no flash while it loads.
+    // Matches the page in both appearances, so there is no flash while it loads.
     window.backgroundColor = NSColor(name: nil) { appearance in
       appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        ? NSColor(srgbRed: 0x15 / 255, green: 0x1c / 255, blue: 0x27 / 255, alpha: 1) : .white
+        ? NSColor(srgbRed: 0x2a / 255, green: 0x2a / 255, blue: 0x2a / 255, alpha: 1)
+        : NSColor(srgbRed: 0xec / 255, green: 0xec / 255, blue: 0xec / 255, alpha: 1)
+    }
+    // Like the AirDrop sheet, the window has no title bar buttons; the page has a Close button and ⌘W works.
+    for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+      window.standardWindowButton(kind)?.isHidden = true
     }
     window.contentView = page
     window.center()
@@ -135,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       NSPasteboard.general.setString(text, forType: .string)
     }
     if body["drag"] != nil { beginWindowDrag() }
+    if body["close"] != nil { window.close() }
     if body["pick"] != nil { chooseFile() }
     // The page asks for a small window for the device list and a taller one for the classic view.
     if let size = body["size"] as? [Double], size.count == 2 {
