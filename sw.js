@@ -9,9 +9,12 @@ const localLink = /^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:
 self.addEventListener('push', event => {
   let message = {}
   try { message = event.data.json() } catch {}
+  const url = localLink.test(message.url || '') ? message.url : ''
   event.waitUntil(self.registration.showNotification(message.title || 'Perekin', {
     body: message.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'perekin-call', renotify: true,
-    data: {url: localLink.test(message.url || '') ? message.url : ''}
+    // The button and the notification itself do the same thing: start the download.
+    actions: url && message.action ? [{action: 'download', title: String(message.action).slice(0, 24)}] : [],
+    data: {url}
   }))
 })
 
