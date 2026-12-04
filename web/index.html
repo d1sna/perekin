@@ -206,7 +206,18 @@ h1{font-weight:700}
 @media(hover:none){.btn{min-height:44px;border-radius:10px;font-size:15px}.btn.small{min-height:34px;font-size:13px}.tabs button{height:36px}}
 /* Devices nearby as round tiles, like in the AirDrop sheet; the whole tile is the button. */
 #nearby .section-title{text-align:center}
-#nearbyList{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}
+/* A fixed height for the scanner and the tiles alike; more devices than fit scroll sideways, as in AirDrop. */
+.nearby-box{align-self:stretch;height:140px;display:flex;align-items:center;justify-content:center}
+.nearby-box .scan{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.scan .radar{position:relative;width:36px;height:36px;margin:12px 0 16px;border-radius:50%;background:var(--accent-soft)}
+.scan .radar::before,.scan .radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:radar 2.4s ease-out infinite}
+.scan .radar::after{animation-delay:1.2s}
+@keyframes radar{from{transform:scale(.6);opacity:.7}to{transform:scale(1.8);opacity:0}}
+.scan-title{font-size:14px;font-weight:700}
+.scan .hint{font-size:12px}
+#nearbyList{max-width:100%;display:flex;flex-wrap:nowrap;justify-content:safe center;gap:4px 8px;overflow-x:auto;scrollbar-width:none}
+#nearbyList:empty{display:none}
+#nearbyList li{flex:none}
 #nearbyList button.item{width:96px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;border-radius:10px;background:none;text-align:center}
 #nearbyList button.item:hover{background:var(--soft)}
 #nearbyList .item-icon{width:64px;height:64px;border-radius:50%;background:var(--avatar);color:#fff}
@@ -219,6 +230,19 @@ h1{font-weight:700}
 #nearbyList .btn{display:none}
 .item,#stagedRow{border-radius:8px}
 .item-icon{border-radius:8px;box-shadow:var(--edge)}
+/* The file chooser: a document picture, a title and the system blue button. The dashed frame shows up
+   only while files are dragged over the window. */
+.dropzone{gap:4px;border:1.5px dashed transparent;background:none}
+.dropzone:hover:not(:disabled){background:none}
+.card.dragging .dropzone{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone .badge{display:none}
+.doc-art{display:block;width:72px;height:72px;margin-bottom:6px;transition:transform .2s}
+.doc-art svg{display:block;width:100%;height:100%}
+.dropzone:hover:not(:disabled) .doc-art,.card.dragging .doc-art{transform:translateY(-3px)}
+.pick-btn{flex:none;align-self:center;min-height:30px;padding:5px 18px;margin-top:12px;pointer-events:none}
+@media(hover:none){.pick-btn{min-height:36px;padding:6px 20px;border-radius:9px;font-size:15px}}
+.dropzone:hover:not(:disabled) .pick-btn{background:var(--accent-hover)}
+.card.dragging .pick-btn{visibility:hidden}
 </style></head><body>
 <main class="card">
 <header class="head">
@@ -272,8 +296,14 @@ h1{font-weight:700}
 <div class="item" id="stagedRow" hidden><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="stagedName"></p><p class="item-meta" id="stagedSize"></p></div><span class="item-action"><button type="button" class="btn icon" id="clearStaged" data-t-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
 <div class="nearby" id="nearby" hidden>
     <p class="section-title" id="nearbyTitle"></p>
-    <ul class="list" id="nearbyList"></ul>
-    <p class="hint" id="nearbyEmpty" data-t="Open Perekin on another device in this network and it will appear here."></p>
+    <div class="nearby-box">
+      <div class="scan" id="nearbyEmpty">
+        <span class="radar" aria-hidden="true"></span>
+        <p class="scan-title" data-t="Looking for devices"></p>
+        <p class="hint" data-t="Open Perekin on another device in this network and it will appear here."></p>
+      </div>
+      <ul class="list" id="nearbyList"></ul>
+    </div>
   </div>
 
 <section class="view" id="busy" hidden>
@@ -300,8 +330,10 @@ h1{font-weight:700}
 <section class="view" id="begin" hidden>
   <button type="button" class="dropzone tall" id="pickFirst">
     <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
-    <span class="lead" data-t="Choose files"></span>
+    <span class="doc-art" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="9" y="13" width="30" height="40" rx="5" transform="rotate(-9 24 33)" fill="var(--accent)" opacity=".22"/><path d="M25 7h15l13 13v33a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4z" fill="var(--card)" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M40 7v13h13" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M37 47V31m0 0-6.5 6.5M37 31l6.5 6.5" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="lead" data-t="Send files"></span>
     <span class="hint" id="beginHint"></span>
+    <span class="btn primary pick-btn" id="beginButton"></span>
   </button>
   <p class="hint" data-t="Waiting for a file? Keep this page open: the sender will see this device nearby."></p>
   <div class="actions"><button type="button" class="btn" id="showInvite" data-t="Show a QR code to receive"></button></div>
@@ -339,8 +371,10 @@ h1{font-weight:700}
     </ol><button type="button" class="btn small" id="reconnect" data-t="Reconnect"></button></div>
   <button type="button" class="dropzone" id="pick">
     <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+    <span class="doc-art" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="9" y="13" width="30" height="40" rx="5" transform="rotate(-9 24 33)" fill="var(--accent)" opacity=".22"/><path d="M25 7h15l13 13v33a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4z" fill="var(--card)" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M40 7v13h13" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M37 47V31m0 0-6.5 6.5M37 31l6.5 6.5" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <span class="lead" id="pickLead"></span>
     <span class="hint" id="pickHint"></span>
+    <span class="btn primary pick-btn" id="pickButton"></span>
   </button>
 </section>
 
@@ -407,6 +441,8 @@ const ru={
   'Add Perekin to the Home Screen':'Добавьте Perekin на экран «Домой»','Tap Share at the bottom of Safari.':'Нажмите «Поделиться» внизу Safari.',
   'Choose Add to Home Screen.':'Выберите «На экран „Домой“».','Open Perekin from the Home Screen.':'Откройте Perekin с экрана «Домой».',
   'Then this device can get a notification when someone sends it a file.':'Тогда сюда будут приходить уведомления, когда вам отправляют файл.',
+  'Looking for devices':'Ищем устройства','Send files':'Отправить файлы','Choose files…':'Выбрать файлы…','Drag them into this window':'Перетащите их в это окно',
+  'Photos, videos, documents of any size':'Фото, видео, документы — любого размера',
   'Continue on the site':'Продолжить на сайте','Next':'Дальше','Got it':'Понятно','Install':'Установить','Done':'Готово',
   'Right-click a file and choose Share':'Правый клик по файлу → «Поделиться»','In any app tap Share':'В любом приложении нажмите «Поделиться»',
   'Choose Perekin':'Выберите Perekin','Click the device':'Нажмите на устройство','Tap the device':'Нажмите на устройство','The file is on its way':'Файл уже в пути',
@@ -1313,7 +1349,9 @@ function draw(){
   if(step)drawIntro(step)
   setTimeout(pairWhenPossible)
   $('stagedRow').hidden=!idle||!staging
-  $('nearby').hidden=!idle||!lobbyId
+  // The block keeps its place from the start: the scanner while the network is looked up and nobody is
+  // around, then the devices in the same space, so the page does not jump.
+  $('nearby').hidden=!idle||!!invited
   $('nearbyTitle').textContent=t(staging?'Send to a device nearby':'Devices nearby')
   $('begin').hidden=!idle||staging||showInvite
   // Notifications are offered when a Mac running the app is nearby and this browser can receive them.
@@ -1332,7 +1370,9 @@ function draw(){
   $('copyInstall').classList.toggle('done',installSteps)
   $('copyInstall').textContent=t(installSteps?'Command copied. Now:':'Install')
   $('copyInstall').nextElementSibling.hidden=!installSteps
-  $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
+  const touchScreen=matchMedia('(hover:none)').matches
+  $('beginHint').textContent=t(touchScreen?'Photos, videos, documents of any size':'Drag them into this window')
+  $('beginButton').textContent=t(touchScreen?'Choose files':'Choose files…')
   $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
     if($('askIcon').dataset.kind!==request.kind){$('askIcon').dataset.kind=request.kind;$('askIcon').innerHTML=icons[request.kind]}
@@ -1392,8 +1432,9 @@ function draw(){
     const dragging=document.querySelector('.card').classList.contains('dragging')
     const touch=matchMedia('(hover:none)').matches
     $('pick').classList.toggle('tall',!transfers.length)
-    $('pickLead').textContent=t(dragging?'Drop the files to send them':'Choose files')
-    $('pickHint').textContent=dragging?'':t(touch?'They will be sent to the other device.':'or drop them anywhere in this window')
+    $('pickLead').textContent=t(dragging?'Drop the files to send them':'Send files')
+    $('pickHint').textContent=dragging?'':t(touch?'They will be sent to the other device.':'Drag them into this window')
+    $('pickButton').textContent=t(touch?'Choose files':'Choose files…')
   }
   if(phase==='problem'){$('problemTitle').textContent=t(problem.title);$('problemInfo').textContent=t(problem.info)}
   drawList();holdScreen()

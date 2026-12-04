@@ -207,6 +207,19 @@ html.app .card{box-shadow:none}
 .qr-big .c-lead{font-size:15px;font-weight:700;margin-top:4px}
 .qr-big .c-hint{font-size:13px;color:var(--muted)}
 .qr-big .mac-btn{margin-top:6px}
+/* The file chooser: a document picture, a title and the system blue button. The dashed frame shows up
+   only while files are dragged over the window. */
+.dropzone{gap:4px;border:1.5px dashed transparent;background:none}
+.dropzone:hover:not(:disabled){background:none}
+.card.dragging .dropzone{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone .badge{display:none}
+.doc-art{display:block;width:72px;height:72px;margin-bottom:6px;transition:transform .2s}
+.doc-art svg{display:block;width:100%;height:100%}
+.dropzone:hover:not(:disabled) .doc-art,.card.dragging .doc-art{transform:translateY(-3px)}
+.pick-btn{flex:none;align-self:center;min-height:30px;padding:5px 18px;margin-top:12px;pointer-events:none}
+@media(hover:none){.pick-btn{min-height:36px;padding:6px 20px;border-radius:9px;font-size:15px}}
+.dropzone:hover:not(:disabled) .pick-btn{background:var(--accent-hover)}
+.card.dragging .pick-btn{visibility:hidden}
 </style></head><body>
 <main class="card">
 <header class="head">
@@ -258,8 +271,10 @@ html.app .card{box-shadow:none}
     </div>
     <button type="button" class="dropzone" id="file">
       <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+      <span class="doc-art" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="9" y="13" width="30" height="40" rx="5" transform="rotate(-9 24 33)" fill="var(--accent)" opacity=".22"/><path d="M25 7h15l13 13v33a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4z" fill="var(--card)" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M40 7v13h13" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><path d="M37 47V31m0 0-6.5 6.5M37 31l6.5 6.5" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="lead" id="pickLead"></span>
       <span class="hint" id="pickHint"></span>
+      <span class="btn primary pick-btn" id="pickButton"></span>
     </button>
   </section>
   <section id="prepare" hidden>
@@ -326,6 +341,7 @@ const ru={
   'Tip: in Finder, right-click a file → Share → Perekin.':'Совет: в Finder правый клик по файлу → «Поделиться» → Perekin.','Got it':'Понятно',
   'Open {site} on the other device in this network and it will appear here.':'Откройте {site} на другом устройстве в этой сети — оно появится здесь.','the site':'сайт','Close':'Закрыть',
   'Scan with the phone camera':'Наведите камеру телефона','Done':'Готово',
+  'Choose a file…':'Выбрать файл…','Drag it into this window':'Перетащите его в это окно',
   'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Waiting for the device…':'Ждём, когда устройство выйдет в сеть…','{name} is sending you a file':'{name} передаёт вам файл','{name} is sending you files':'{name} передаёт вам файлы','{n} files':'файлов: {n}','Open':'Открыть','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac is sending you a file':'Этот Mac передаёт вам файл','Download':'Скачать','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
@@ -448,8 +464,9 @@ function render(){
   $('pick').hidden=!!share||!!preparation;$('prepare').hidden=!preparation;$('share').hidden=!share||!!preparation
   const dragging=document.querySelector('.card').classList.contains('dragging')
   $('file').disabled=picking||!loaded
-  $('pickLead').textContent=t(dragging?'Drop the file to send it':picking?'Pick the file in the system dialog':'Choose a file')
-  $('pickHint').textContent=dragging?'':t(picking?'The dialog may open behind this window.':'or drop it anywhere in this window')
+  $('pickLead').textContent=t(dragging?'Drop the file to send it':picking?'Pick the file in the system dialog':'Send a file')
+  $('pickHint').textContent=dragging?'':t(picking?'The dialog may open behind this window.':'Drag it into this window')
+  $('pickButton').textContent=t('Choose a file…');$('pickButton').hidden=picking
   if(!$('pick').hidden)drawPickNearby()
   if(preparation){
     $('prepareName').textContent=preparation.name;$('prepareSize').textContent=sizeLabel(preparation.size)
