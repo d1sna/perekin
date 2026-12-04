@@ -55,6 +55,7 @@ The script downloads the app from the latest release into Applications and opens
 
 - The app is one small window with the devices that are online, the way AirDrop shows them: every device on the same network that has the web version open. Click a device and choose a file, or drop a file on it, and the file is offered to that device; when its user agrees, it downloads straight from the Mac at the speed of the local network.
 - A file can also come first: drop it on the window or the Dock icon, or choose **Share → Perekin** in Finder, then click who gets it.
+- A device that allowed notifications is notified on every send, whether its site is open or not.
 - Devices that allowed notifications stay in the window as "offline"; clicking one opens the file dialog, and the notification is sent together with the chosen file.
 - The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they are saved to Downloads.
 - **QR code and other ways** opens the classic view: a QR code for the chosen file and a tab for receiving by link, both working without the web version.

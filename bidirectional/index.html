@@ -249,7 +249,7 @@ const ru={
   'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…',
   'Looking for devices':'Ищем устройства','Open the site on the other device in this network and it will appear here.':'Откройте сайт на другом устройстве в этой сети — оно появится здесь.',
   'QR code and other ways':'QR-код и другие способы','Back to devices':'Назад к устройствам','Tap a device to send it a file':'Нажмите на устройство, чтобы отправить файл',
-  'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac is sending you “{file}”. Tap to download.':'Этот Mac передаёт вам «{file}». Нажмите, чтобы скачать.','Accept':'Принять','Decline':'Отклонить',
+  'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac is sending you a file':'Этот Mac передаёт вам файл','Download':'Скачать','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
@@ -660,12 +660,27 @@ setInterval(()=>{
   }
 },NEAR_BEAT)
 // Asks a nearby page whether its user wants the shared file; the page answers and downloads it by the link.
+// What the notification shows: who sends, the file with its size, and a button that starts the download.
+function pushMessage(share){
+  return {title:t('This Mac is sending you a file'),body:'“'+share.name+'” · '+sizeLabel(Number(share.size)),action:t('Download')}
+}
 function offerTo(device){
   const share=state.share
   if(!share||!near.peer||near.asked[device.id]==='asked')return
   const link=near.peer.connect(device.id,{serialization:'json',metadata:{kind:'offer',name:nearMe().name,file:{name:share.name,size:Number(share.size)},url:share.url+'/view?auto'}})
   near.asked[device.id]='asked';render()
   const settle=answer=>{if(near.asked[device.id]==='asked'){near.asked[device.id]=answer;render()}}
+  // A device that allowed notifications gets one as well, so the offer is noticed even when its site
+  // is open in the background. The file can then be taken either way.
+  if(device.device&&state.push.devices.some(known=>known.device===device.device))
+    local('/push/call',{'Content-Type':'application/json','X-Device':device.device},
+      JSON.stringify(pushMessage(share))).catch(()=>{})
+  // Taken through the notification: the offer on the site is over and goes away.
+  const watch=setInterval(()=>{
+    if(near.asked[device.id]!=='asked')return clearInterval(watch)
+    const now=state.share
+    if(now&&now.url===share.url&&(now.active||now.delivered>0)){clearInterval(watch);settle('accepted');link.close()}
+  },500)
   link.on('data',message=>{if(message?.t==='accepted'||message?.t==='declined'){settle(message.t);link.close()}})
   link.on('close',()=>settle('declined'));link.on('error',()=>settle('declined'))
   setTimeout(()=>{if(near.asked[device.id]==='asked')link.close()},60000)
@@ -676,6 +691,12 @@ function drawNearby(share){
   const devices=near.list.filter(entry=>entry.role!=='app')
   // Devices that allowed notifications stay in the list while their site is closed and can be called.
   const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
+  // A called device may open the site instead of the download (an older notification handler does that):
+  // if it shows up online and nothing has been downloaded yet, it gets the usual offer.
+  for(const entry of devices)if(entry.device&&near.called[entry.device]==='sent'&&!near.asked[entry.id]&&!share.active&&!(share.delivered>0)){
+    delete near.called[entry.device]
+    offerTo(entry)
+  }
   // A device picked on the start screen gets the file as soon as it is chosen: an offer if its site
   // is open, a notification if it is not.
   if(near.target){
@@ -740,7 +761,7 @@ function drawPickNearby(){
 async function callDevice(known,share){
   near.called[known.device]='working';render()
   const response=await local('/push/call',{'Content-Type':'application/json','X-Device':known.device},
-    JSON.stringify({title:'Perekin',body:t('This Mac is sending you “{file}”. Tap to download.',{file:share.name})})).catch(()=>null)
+    JSON.stringify(pushMessage(share))).catch(()=>null)
   near.called[known.device]=response?.status===204?'sent':'failed'
   render();refresh()
 }

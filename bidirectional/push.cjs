@@ -124,7 +124,7 @@ async function handle(req,res,link) {
   if (req.url === '/push/forget') { forget(device); return res.writeHead(204).end() }
   if (req.url === '/push/call') {
     const asked = await json(req)
-    return res.writeHead(await call(device,{title:tidy(asked.title,80), body:tidy(asked.body,200), url:link || ''})).end()
+    return res.writeHead(await call(device,{title:tidy(asked.title,80), body:tidy(asked.body,200), action:tidy(asked.action,24), url:link || ''})).end()
   }
   return res.writeHead(404).end()
 }
