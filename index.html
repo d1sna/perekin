@@ -116,11 +116,58 @@ button.item.away .item-icon{color:var(--muted)}
 button.item.away .item-name{color:var(--muted)}
 button.item .btn.small{color:var(--accent)}
 .linkish{align-self:center;padding:6px 10px;font-size:13px;font-weight:600;color:var(--accent);border-radius:8px}
+/* First visit: short steps instead of the working screen, each answered once on this device. */
+.card.intro>:not(.head):not(#intro){display:none!important}
+#intro{justify-content:flex-start;gap:12px}
+.intro-dots{display:flex;gap:6px;margin-bottom:2px}
+.intro-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s,background .2s}
+.intro-dots i.on{width:18px;background:var(--accent)}
+.step{flex:1;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.perks{list-style:none;padding:0;display:grid;gap:6px;text-align:left;font-size:14px}
+.perks li{display:flex;gap:8px;align-items:flex-start}
+.perks li::before{content:"";flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;background:var(--ok-soft) url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m6%2012.5%204%204L18%208%22%20fill%3D%22none%22%20stroke%3D%22%230c7f57%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") center/12px no-repeat}
+.steps-list{margin:0;padding-left:22px;display:grid;gap:6px;text-align:left;font-size:14px}
+#intro .actions .btn{flex:1}
+/* The Share animation: a file, the Share menu, Perekin in the share sheet, the device, done. */
+.scene-slot{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:12px}
+.scene{position:relative;flex:none;width:min(100%,300px);height:176px;border-radius:18px;background:var(--soft);overflow:hidden}
+.scene .f{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;animation:9s infinite}
+.scene .f1{animation-name:f1}.scene .f2{animation-name:f2}.scene .f3{animation-name:f3}.scene .f4{animation-name:f4}
+@keyframes f1{0%,22%{opacity:1}25%,100%{opacity:0}}
+@keyframes f2{0%,24%{opacity:0}27%,47%{opacity:1}50%,100%{opacity:0}}
+@keyframes f3{0%,49%{opacity:0}52%,72%{opacity:1}75%,100%{opacity:0}}
+@keyframes f4{0%,74%{opacity:0}77%,96%{opacity:1}100%{opacity:0}}
+.s-file{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--raised);box-shadow:0 1px 3px #0000001a;font-size:12px;font-weight:600}
+.s-file svg{width:18px;height:18px;color:var(--accent)}
+.s-menu{width:150px;padding:4px;border-radius:10px;background:var(--raised);box-shadow:0 4px 16px #0000002a;font-size:12px;text-align:left;animation:pop 9s infinite}
+.s-menu span{display:block;padding:4px 8px;border-radius:6px}
+@keyframes pop{0%,5%{opacity:0;transform:translateY(-4px) scale(.95)}9%,100%{opacity:1;transform:none}}
+.s-title{font-size:12px;font-weight:650;color:var(--muted)}
+.s-row{display:flex;gap:14px}
+.s-app,.s-dev{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:6px;border-radius:12px}
+.s-app i,.s-dev i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--raised);color:var(--muted);box-shadow:0 1px 3px #0000001a}
+.s-dev i{border-radius:50%;color:var(--accent)}
+.s-app i svg,.s-dev i svg{width:22px;height:22px}
+.s-app .logo{width:44px;height:44px;border-radius:12px}
+.hit1{animation:hit1 9s infinite}.hit2{animation:hit2 9s infinite}.hit3{animation:hit3 9s infinite}
+@keyframes hit1{0%,13%{background:transparent;color:inherit}16%,25%{background:var(--accent);color:var(--accent-ink)}26%,100%{background:transparent;color:inherit}}
+@keyframes hit2{0%,38%{background:transparent}41%,50%{background:var(--accent-soft)}51%,100%{background:transparent}}
+@keyframes hit3{0%,62%{background:transparent}65%,75%{background:var(--accent-soft)}76%,100%{background:transparent}}
+.s-done{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ok);color:var(--card)}
+.s-done svg{width:26px;height:26px}
+.captions{position:relative;align-self:stretch;height:40px}
+.captions span{position:absolute;inset:0;font-size:14px;font-weight:600;text-align:center;opacity:0;animation:9s infinite}
+.captions span:nth-child(1){animation-name:f1}.captions span:nth-child(2){animation-name:f2}.captions span:nth-child(3){animation-name:f3}.captions span:nth-child(4){animation-name:f4}
+@media(prefers-reduced-motion:reduce){.scene .f2,.captions span:nth-child(2){opacity:1}}
 .linkish:hover{background:var(--accent-soft)}
 .install{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border-radius:14px;background:var(--soft)}
 .install .hint{max-width:none;font-size:13px}
 .install code{align-self:stretch;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;overflow-wrap:anywhere;user-select:all}
 .install .btn{background:var(--card)}
+.install .btn.mac-install{align-self:stretch;flex:none;background:var(--accent);color:var(--accent-ink)}
+.install .btn.mac-install.done{background:var(--ok);color:#fff}
+.install code{font-size:11px;color:var(--muted)}
+.mac-steps{align-self:stretch}
 .foot{font-size:13px;color:var(--muted);text-align:center}
 .me{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted)}
 .me input{flex:0 1 190px;min-width:0;font:inherit;font-weight:600;color:var(--text);padding:5px 9px;border:1px solid transparent;border-radius:8px;background:var(--soft);text-overflow:ellipsis}
@@ -128,6 +175,50 @@ button.item .btn.small{color:var(--accent)}
 .me input:focus{outline:none;border-color:var(--accent);background:var(--card)}
 @media(max-width:480px){body{place-items:stretch}.card{width:100%;min-height:0;padding:20px;border-radius:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* macOS look shared by the site and the Mac app: system colors, hairline separators, flat controls,
+   the way the AirDrop sheet is drawn. */
+:root{--bg:#d6d6db;--glow:transparent;--card:#ececec;--raised:#fff;--text:#000000d9;--muted:#00000085;--line:#0000001a;--soft:#0000000d;--accent:#007aff;--accent-hover:#0062cc;--accent-ink:#fff;--accent-soft:#007aff1f;--ok:#1f9d4d;--ok-soft:#34c7591f;--warn:#b25f00;--warn-soft:#ff9f0a24;--danger:#d70015;--danger-soft:#ff3b301f;--shadow:0 0 0 .5px #0000002e,0 20px 50px #0000003d;--edge:0 0 0 .5px #00000026,0 1px 1px #0000001a;--avatar:linear-gradient(#d4d4d8,#b8b8bf)}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#2a2a2a;--raised:#ffffff21;--text:#ffffffe0;--muted:#ffffff8c;--line:#ffffff1f;--soft:#ffffff12;--accent:#0a84ff;--accent-hover:#409cff;--accent-ink:#fff;--accent-soft:#0a84ff2e;--ok:#32d74b;--ok-soft:#32d74b24;--warn:#ffb340;--warn-soft:#ff9f0a26;--danger:#ff6961;--danger-soft:#ff453a26;--shadow:0 0 0 .5px #ffffff26,0 20px 50px #00000080;--edge:0 0 0 .5px #ffffff14;--avatar:linear-gradient(#6b6b70,#4b4b50)}}
+body{background:var(--bg)}
+.card{border:0;border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
+.head{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.logo{border-radius:10px}
+h1{font-weight:700}
+.lead{font-weight:700}
+.languages,.tabs{gap:2px;padding:2px;border-radius:7px;background:var(--soft)}
+.languages button,.tabs button{border-radius:5px}
+.languages button[aria-pressed=true],.tabs button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:var(--edge)}
+.tabs button{height:28px;font-size:13px;font-weight:500}
+.btn{min-height:30px;padding:5px 14px;border-radius:7px;font-size:13px;font-weight:500;background:var(--raised);color:var(--text);box-shadow:var(--edge)}
+.btn:hover:not(:disabled){background:var(--raised);filter:brightness(.96)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.btn.primary:hover:not(:disabled){background:var(--accent-hover);filter:none}
+.btn.danger{color:var(--danger)}
+.btn.small{min-height:26px;padding:3px 12px;border-radius:6px;font-size:12px}
+.dropzone{border:1.5px dashed color-mix(in srgb,var(--muted) 45%,transparent);border-radius:10px;background:var(--soft)}
+.dropzone:hover:not(:disabled),.card.dragging .dropzone{background:var(--accent-soft);border-color:var(--accent)}
+.dropzone .badge{background:var(--raised);box-shadow:var(--edge)}
+.qr{border:0;border-radius:10px;box-shadow:var(--edge)}
+.notice{border-radius:8px;font-size:13px}
+.advice{border-radius:10px}
+.bar{background:var(--soft)}
+/* Phones get the same look with fingertip-sized controls. */
+@media(hover:none){.btn{min-height:44px;border-radius:10px;font-size:15px}.btn.small{min-height:34px;font-size:13px}.tabs button{height:36px}}
+/* Devices nearby as round tiles, like in the AirDrop sheet; the whole tile is the button. */
+#nearby .section-title{text-align:center}
+#nearbyList{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}
+#nearbyList button.item{width:96px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;border-radius:10px;background:none;text-align:center}
+#nearbyList button.item:hover{background:var(--soft)}
+#nearbyList .item-icon{width:64px;height:64px;border-radius:50%;background:var(--avatar);color:#fff}
+#nearbyList .item-icon svg{width:30px;height:30px}
+#nearbyList button.item.away .item-icon{opacity:.55}
+#nearbyList .item-text{width:100%;display:flex;flex-direction:column;align-items:center}
+#nearbyList .item-name{width:100%;font-size:12px;font-weight:500;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#nearbyList button.item.away .item-name{color:var(--text)}
+#nearbyList .item-meta{font-size:11px}
+#nearbyList .btn{display:none}
+.item,#stagedRow{border-radius:8px}
+.item-icon{border-radius:8px;box-shadow:var(--edge)}
 </style></head><body>
 <main class="card">
 <header class="head">
@@ -136,6 +227,42 @@ button.item .btn.small{color:var(--accent)}
   <div class="languages" role="group" aria-label="Language"><button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
 </header>
 <input id="picker" type="file" multiple hidden>
+
+<section class="view" id="intro" hidden>
+  <div class="intro-dots" id="introDots" aria-hidden="true"></div>
+  <div class="step" data-step="app">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5m0 0-2-2m2 2 2-2"/></svg></span>
+    <h2 class="lead" data-t="Perekin app for Mac"></h2>
+    <ul class="perks"><li data-t="Sends at the full speed of your Wi-Fi"></li><li data-t="Adds Perekin to the Share menu in Finder"></li><li data-t="Calls other devices with a notification"></li></ul>
+    <div class="install">
+      <button type="button" class="btn primary mac-install" id="introCopy"></button>
+      <ol class="steps-list mac-steps" hidden><li data-t="Press ⌘ Space, type Terminal and press Enter."></li><li data-t="Paste the command with ⌘V."></li><li data-t="Press Enter. Perekin installs and opens by itself."></li></ol>
+      <code id="introCommand"></code>
+    </div>
+  </div>
+  <div class="step" data-step="share">
+    <h2 class="lead" data-t="Send from the Share menu"></h2>
+    <div class="scene-slot"></div>
+  </div>
+  <div class="step" data-step="install">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0-4-4m4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
+    <h2 class="lead" data-t="Add Perekin to the Share menu"></h2>
+    <p class="hint" id="installHint"></p>
+  </div>
+  <div class="step" data-step="home">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0-11-4 4m4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg></span>
+    <h2 class="lead" data-t="Add Perekin to the Home Screen"></h2>
+    <ol class="steps-list"><li data-t="Tap Share at the bottom of Safari."></li><li data-t="Choose Add to Home Screen."></li><li data-t="Open Perekin from the Home Screen."></li></ol>
+    <p class="hint" data-t="Then this device can get a notification when someone sends it a file."></p>
+  </div>
+  <div class="step" data-step="notify">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg></span>
+    <h2 class="lead" data-t="Turn on notifications"></h2>
+    <p class="hint" data-t="Other devices will be able to call this one when they have a file for it, even while this site is closed. The Perekin app on a Mac in your network delivers these notifications."></p>
+  </div>
+  <div class="actions"><button type="button" class="btn" id="introSkip"></button><button type="button" class="btn primary" id="introNext"></button></div>
+  <button type="button" class="linkish" id="introAll" data-t="Continue on the site"></button>
+</section>
 
 <div class="advice info" id="pushCard" hidden>
   <p class="advice-title" data-t="Turn on notifications"></p>
@@ -181,9 +308,10 @@ button.item .btn.small{color:var(--accent)}
   <p class="hint" id="pushNote" hidden></p>
   <button type="button" class="linkish" id="macApp" data-t="Perekin app for Mac" hidden></button>
   <div class="install" id="macInstall" hidden>
-    <p class="hint" data-t="The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:"></p>
+    <p class="hint" data-t="The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices."></p>
+    <button type="button" class="btn primary mac-install" id="copyInstall"></button>
+    <ol class="steps-list mac-steps" hidden><li data-t="Press ⌘ Space, type Terminal and press Enter."></li><li data-t="Paste the command with ⌘V."></li><li data-t="Press Enter. Perekin installs and opens by itself."></li></ol>
     <code id="macCommand"></code>
-    <button type="button" class="btn small" id="copyInstall"></button>
   </div>
 </section>
 
@@ -249,11 +377,11 @@ const ru={
   'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
   'Show a QR code to receive':'Показать QR-код для приёма','Perekin app for Mac':'Приложение Perekin для Mac','Copy the command':'Скопировать команду','Copied':'Скопировано',
-  'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и умеет звать другие устройства уведомлением. Чтобы установить, вставьте эту строку в Терминал:',
+  'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и присылает уведомления о файлах на другие устройства. Чтобы установить, вставьте эту строку в Терминал:',
   'Turn on notifications':'Включите уведомления','offline':'не в сети','waiting':'ждём…',
   'Waiting for {name}. A notification has been sent; the files will go as soon as the device opens Perekin.':'Ждём {name}. Уведомление отправлено; файлы уйдут, как только устройство откроет Perekin.',
-  'Waiting for {name}. The files will go as soon as the device opens Perekin.':'Ждём {name}. Файлы уйдут, как только устройство откроет Perekin.','Turn on':'Включить','Not now':'Не сейчас','Other devices will be able to call this one when they have a file for it, even while this site is closed. The Perekin app on a Mac in your network delivers these notifications.':'Другие устройства смогут позвать это, когда у них будет для вас файл, — даже если сайт закрыт. Доставляет такие уведомления приложение Perekin на Mac в вашей сети.','Turning notifications on…':'Включаем уведомления…',
-  'Notifications are on: this device can be called even when the site is closed.':'Уведомления включены: это устройство можно позвать, даже когда сайт закрыт.',
+  'Waiting for {name}. The files will go as soon as the device opens Perekin.':'Ждём {name}. Файлы уйдут, как только устройство откроет Perekin.','Turn on':'Включить','Not now':'Не сейчас','Other devices will be able to call this one when they have a file for it, even while this site is closed. The Perekin app on a Mac in your network delivers these notifications.':'Когда вам захотят отправить файл, сюда придёт уведомление — даже если сайт закрыт. Уведомления рассылает приложение Perekin на Mac в вашей сети.','Turning notifications on…':'Включаем уведомления…',
+  'Notifications are on: this device can be called even when the site is closed.':'Уведомления включены: вы узнаете о новом файле, даже когда сайт закрыт.',
   'Could not turn notifications on. Allow them for this site and try again.':'Не удалось включить уведомления. Разрешите их для этого сайта и попробуйте снова.','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
   '“{file}” ({size})':'«{file}» ({size})','{n} files ({size})':'файлы: {n} шт. ({size})','Waiting for {name} to accept the files…':'Ждём, пока {name} примет файлы…','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
   'Waiting for {name} to accept…':'Ждём, пока {name} примет запрос…','{name} wants to connect':'{name} хочет подключиться',
@@ -267,6 +395,22 @@ const ru={
   'This browser is not supported':'Этот браузер не поддерживается','Open the page in a current version of Chrome, Safari or Firefox.':'Откройте страницу в актуальной версии Chrome, Safari или Firefox.',
   'Queued':'В очереди','/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Sending · {pct}%':'Отправка · {pct} %','Receiving · {pct}%':'Получение · {pct} %',
   'Waiting for confirmation':'Ждём подтверждения','Sent':'Отправлен','Received':'Получен','Failed':'Не удалось передать','Canceled':'Отменён',
+  'Press ⌘ Space, type Terminal and press Enter.':'Нажмите ⌘ + пробел, введите «Терминал» и нажмите Enter.','Paste the command with ⌘V.':'Вставьте команду: ⌘V.',
+  'Press Enter. Perekin installs and opens by itself.':'Нажмите Enter — Perekin установится и откроется сам.','Command copied. Now:':'Команда скопирована. Теперь:',
+  'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices.':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и присылает уведомления о файлах на другие устройства.',
+  'Sends at the full speed of your Wi-Fi':'Передаёт на полной скорости Wi-Fi','Adds Perekin to the Share menu in Finder':'Добавляет Perekin в меню «Поделиться» в Finder',
+  'Calls other devices with a notification':'Присылает уведомления о файлах на другие устройства','To install it, paste this line into Terminal:':'Чтобы установить, вставьте эту строку в Терминал:',
+  'Send from the Share menu':'Отправляйте через «Поделиться»','Add Perekin to the Share menu':'Добавьте Perekin в меню «Поделиться»',
+  'Install Perekin as an app and it appears in the Share menu of the system, next to the other apps.':'Установите Perekin как приложение — он появится в системном меню «Поделиться» рядом с другими приложениями.',
+  'In the address bar click the Install icon, or open the browser menu and choose Install Perekin.':'Нажмите значок «Установить» в адресной строке или выберите в меню браузера «Установить Perekin».',
+  'Open the browser menu and choose Install app or Add to Home screen.':'Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».',
+  'Add Perekin to the Home Screen':'Добавьте Perekin на экран «Домой»','Tap Share at the bottom of Safari.':'Нажмите «Поделиться» внизу Safari.',
+  'Choose Add to Home Screen.':'Выберите «На экран „Домой“».','Open Perekin from the Home Screen.':'Откройте Perekin с экрана «Домой».',
+  'Then this device can get a notification when someone sends it a file.':'Тогда сюда будут приходить уведомления, когда вам отправляют файл.',
+  'Continue on the site':'Продолжить на сайте','Next':'Дальше','Got it':'Понятно','Install':'Установить','Done':'Готово',
+  'Right-click a file and choose Share':'Правый клик по файлу → «Поделиться»','In any app tap Share':'В любом приложении нажмите «Поделиться»',
+  'Choose Perekin':'Выберите Perekin','Click the device':'Нажмите на устройство','Tap the device':'Нажмите на устройство','The file is on its way':'Файл уже в пути',
+  'Holiday.mp4':'Отпуск.mp4','Open':'Открыть','Share':'Поделиться','Rename':'Переименовать','Mail':'Почта','Messages':'Сообщения','Phone':'Телефон','Laptop':'Ноутбук',
   'Save':'Сохранить','Cancel':'Отменить','Transfers are still running. Leave the page?':'Передача ещё идёт. Уйти со страницы?'
 }
 const icons={
@@ -645,9 +789,8 @@ setInterval(()=>{
 // Notifications: this device subscribes to push messages signed by one Mac's key and hands the subscription
 // to that Mac's app, which can then call the device while the site is closed.
 const installCommand='curl -fsSL '+location.origin+location.pathname.replace(/[^/]*$/,'')+'install.sh | bash'
-let installShown=false,installCopied=false
-let pushState='',pushSkipped=false
-try{pushSkipped=sessionStorage.getItem('perekin-push-skipped')==='1'}catch{}
+let installShown=false,installSteps=false
+let pushState=''
 try{if(localStorage.getItem('perekin-push-key')&&window.Notification?.permission==='granted')pushState='on'}catch{}
 navigator.serviceWorker?.register('sw.js').catch(()=>{})
 async function enablePush(){
@@ -678,6 +821,130 @@ async function enablePush(){
   }catch{pushState='failed'}
   link?.close()
   render()
+}
+
+// First visit: instead of the working screen the page walks through a few short steps, one at a time.
+// Each step is answered once on this device and never shown again; Continue on the site answers them all.
+const introKey='perekin-intro'
+let intro={}
+try{intro=JSON.parse(localStorage.getItem(introKey)||'{}')||{}}catch{}
+const agent=navigator.userAgent
+const isIOS=/iPhone|iPad|iPod/.test(agent)||(/Mac/.test(agent)&&navigator.maxTouchPoints>1)
+const isMac=!isIOS&&/Mac/.test(agent)
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true
+const pushAble='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window
+const sharedLaunch=new URLSearchParams(location.search).has('shared')
+let introOpen=!invited&&!sharedLaunch,introCopied=false,installPrompt=null,installTried=false
+function answerStep(step,value){
+  intro[step]=value
+  try{localStorage.setItem(introKey,JSON.stringify(intro))}catch{}
+  render()
+}
+function introStep(){
+  if(isMac&&!intro.app)return 'app'
+  if(isMac&&intro.app==='yes'&&!intro.share)return 'share'
+  // Chromium browsers can install the site, and an installed site receives files from the Share menu.
+  if(!isMac&&!isIOS&&!standalone&&'onbeforeinstallprompt' in window&&!intro.install)return 'install'
+  if(isIOS&&!standalone&&!intro.home)return 'home'
+  // A Mac with the app does not need notifications in the browser.
+  if(pushAble&&Notification.permission==='default'&&!intro.notify&&intro.app!=='yes')return 'notify'
+  return ''
+}
+// Every step this device will see, for the progress dots.
+function introPlan(){
+  const plan=[]
+  if(isMac){plan.push('app');if(intro.app==='yes')plan.push('share')}
+  if(!isMac&&!isIOS&&!standalone&&'onbeforeinstallprompt' in window)plan.push('install')
+  if(isIOS&&!standalone)plan.push('home')
+  if(pushAble&&(Notification.permission==='default'||intro.notify)&&intro.app!=='yes')plan.push('notify')
+  return plan
+}
+function skipIntro(){
+  for(let step=introStep(),guard=0;step&&guard<8;step=introStep(),guard++)answerStep(step,'no')
+  // Continue on the site also means no notification card later.
+  if(!intro.notify)answerStep('notify','no')
+  introOpen=false;render()
+}
+async function introNext(){
+  const step=introStep()
+  if(step==='app')return answerStep('app',introCopied?'yes':'no')
+  if(step==='install'){
+    if(installPrompt){
+      const prompt=installPrompt
+      installPrompt=null
+      try{await prompt.prompt();if((await prompt.userChoice).outcome==='accepted')return answerStep('install','yes')}catch{}
+      return render()
+    }
+    if(!installTried){installTried=true;return render()}
+    return answerStep('install','manual')
+  }
+  if(step==='notify'){
+    let permission='denied'
+    try{permission=await Notification.requestPermission()}catch{}
+    return answerStep('notify',permission==='granted'?'yes':'no')
+  }
+  answerStep(step,'yes')
+}
+addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;render()})
+addEventListener('appinstalled',()=>{installPrompt=null;if(!intro.install)answerStep('install','yes')})
+const sceneIcons={
+  file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'
+}
+// The animation shows the actual path: a file, Share, Perekin, the device, done.
+function sceneHtml(){
+  const logo=document.querySelector('.head .logo').outerHTML
+  const first=t(myKind==='phone'?'In any app tap Share':'Right-click a file and choose Share')
+  return '<div class="scene" aria-hidden="true">'
+    +'<div class="f f1"><div class="s-file">'+sceneIcons.file+'<span>'+t('Holiday.mp4')+'</span></div><div class="s-menu"><span>'+t('Open')+'</span><span class="hit1">'+t('Share')+'</span><span>'+t('Rename')+'</span></div></div>'
+    +'<div class="f f2"><p class="s-title">'+t('Share')+'</p><div class="s-row"><span class="s-app"><i>'+sceneIcons.mail+'</i>'+t('Mail')+'</span><span class="s-app"><i>'+sceneIcons.chat+'</i>'+t('Messages')+'</span><span class="s-app hit2">'+logo+'Perekin</span></div></div>'
+    +'<div class="f f3"><p class="s-title">Perekin</p><div class="s-row"><span class="s-dev hit3"><i>'+icons.phone+'</i>'+t('Phone')+'</span><span class="s-dev"><i>'+icons.computer+'</i>'+t('Laptop')+'</span></div></div>'
+    +'<div class="f f4"><span class="s-done">'+icons.check+'</span></div>'
+    +'</div><div class="captions" aria-hidden="true"><span>'+first+'</span><span>'+t('Choose Perekin')+'</span><span>'+t(myKind==='phone'?'Tap the device':'Click the device')+'</span><span>'+t('The file is on its way')+'</span></div>'
+}
+function drawIntro(step){
+  const plan=introPlan()
+  $('introDots').hidden=plan.length<2
+  $('introDots').innerHTML=plan.map(name=>'<i'+(name===step?' class="on"':'')+'></i>').join('')
+  for(const node of document.querySelectorAll('#intro .step'))node.hidden=node.dataset.step!==step
+  if(step==='share'){
+    const slot=document.querySelector('.step[data-step="'+step+'"] .scene-slot'),signature=lang+myKind
+    if(slot.dataset.signature!==signature){slot.dataset.signature=signature;slot.innerHTML=sceneHtml()}
+  }
+  $('introCommand').textContent=installCommand
+  $('introCopy').classList.toggle('done',introCopied)
+  $('introCopy').textContent=t(introCopied?'Command copied. Now:':'Install')
+  $('introCopy').nextElementSibling.hidden=!introCopied
+  $('installHint').textContent=t(!installTried||installPrompt?'Install Perekin as an app and it appears in the Share menu of the system, next to the other apps.'
+    :myKind==='phone'?'Open the browser menu and choose Install app or Add to Home screen.':'In the address bar click the Install icon, or open the browser menu and choose Install Perekin.')
+  const labels={app:['Not now','Next'],share:['','Got it'],install:['Not now',installTried&&!installPrompt?'Done':'Install'],home:['Not now','Got it'],notify:['Not now','Turn on']}[step]
+  $('introSkip').hidden=!labels[0];$('introSkip').textContent=t(labels[0]||'Not now')
+  $('introNext').textContent=t(labels[1])
+  $('introAll').hidden=step==='share'
+}
+// Files sent to the installed site from the Share menu wait in IndexedDB; the page takes them once.
+function takeShared(){
+  if(!sharedLaunch)return
+  history.replaceState(null,'',location.pathname+location.hash)
+  try{
+    const open=indexedDB.open('perekin-share',1)
+    open.onupgradeneeded=()=>open.result.createObjectStore('files')
+    open.onsuccess=()=>{
+      const db=open.result,tx=db.transaction('files','readwrite'),store=tx.objectStore('files'),read=store.get('latest')
+      read.onsuccess=()=>{
+        const files=(Array.isArray(read.result)?read.result:[]).filter(file=>file instanceof Blob)
+        store.delete('latest')
+        if(files.length)add(files)
+      }
+      tx.oncomplete=()=>db.close()
+    }
+  }catch{}
+}
+// Notifications agreed to in the first-visit step are set up by themselves once a Mac with the app is around.
+function pairWhenPossible(){
+  if(intro.notify!=='yes'||!pushAble||Notification.permission!=='granted'||pushState||!peer?.open)return
+  if(nearby.some(entry=>entry.role==='app'))enablePush()
 }
 
 // A page cannot send notifications itself. When a Mac running the app is on the network, the page asks
@@ -1037,13 +1304,21 @@ function draw(){
     $('offerName').textContent=offer.file;$('offerSize').textContent=sizeLabel(offer.size)
   }
   const idle=phase==='waiting'&&!request&&!offer,staging=staged.length>0
+  // The first-visit steps take the place of the working screen until they are answered; a request or an
+  // offer from another device comes first.
+  const step=introOpen&&(phase==='starting'||idle)&&!staging?introStep():''
+  if(introOpen&&!introStep())introOpen=false
+  document.querySelector('.card').classList.toggle('intro',!!step)
+  $('intro').hidden=!step
+  if(step)drawIntro(step)
+  setTimeout(pairWhenPossible)
   $('stagedRow').hidden=!idle||!staging
   $('nearby').hidden=!idle||!lobbyId
   $('nearbyTitle').textContent=t(staging?'Send to a device nearby':'Devices nearby')
   $('begin').hidden=!idle||staging||showInvite
   // Notifications are offered when a Mac running the app is nearby and this browser can receive them.
   const app=nearby.find(entry=>entry.role==='app'),able='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window
-  $('pushCard').hidden=!idle||!able||!app||pushState==='on'||pushSkipped
+  $('pushCard').hidden=!idle||staging||!able||!app||pushState==='on'||intro.notify==='no'||(intro.notify==='yes'&&pushState!=='failed')
   $('enablePush').disabled=pushState==='working'
   $('enablePush').textContent=t(pushState==='working'?'Turning notifications on…':'Turn on')
   $('pushText').textContent=t(pushState==='failed'?'Could not turn notifications on. Allow them for this site and try again.'
@@ -1054,7 +1329,9 @@ function draw(){
   $('macApp').hidden=myKind!=='computer'||!/Mac/.test(navigator.userAgent)
   $('macInstall').hidden=$('macApp').hidden||!installShown
   $('macCommand').textContent=installCommand
-  $('copyInstall').textContent=t(installCopied?'Copied':'Copy the command')
+  $('copyInstall').classList.toggle('done',installSteps)
+  $('copyInstall').textContent=t(installSteps?'Command copied. Now:':'Install')
+  $('copyInstall').nextElementSibling.hidden=!installSteps
   $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
   $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
@@ -1126,12 +1403,20 @@ function render(){if(!frame)frame=requestAnimationFrame(draw)}
 $('pick').onclick=$('pickFirst').onclick=()=>{chosenDevice=null;$('picker').click()}
 // A closed file dialog forgets the device it was opened for.
 $('picker').addEventListener('cancel',()=>{chosenDevice=null})
-$('enablePush').onclick=enablePush
+$('enablePush').onclick=()=>{answerStep('notify','yes');enablePush()}
 $('macApp').onclick=()=>{installShown=!installShown;render()}
-$('copyInstall').onclick=async()=>{
-  try{await navigator.clipboard.writeText(installCommand);installCopied=true;render();setTimeout(()=>{installCopied=false;render()},2000)}catch{}
+// A web page cannot run the installer, so Install copies the command and shows the three steps to run it.
+// Where the clipboard API is refused the command is selected and copied the old way.
+async function copyCommand(code){
+  try{await navigator.clipboard.writeText(installCommand);return}catch{}
+  try{getSelection().selectAllChildren(code);document.execCommand('copy')}catch{}
 }
-$('skipPush').onclick=()=>{pushSkipped=true;try{sessionStorage.setItem('perekin-push-skipped','1')}catch{};render()}
+$('copyInstall').onclick=async()=>{await copyCommand($('macCommand'));installSteps=true;render()}
+$('skipPush').onclick=()=>answerStep('notify','no')
+$('introSkip').onclick=()=>{const step=introStep();if(step)answerStep(step,'no')}
+$('introNext').onclick=introNext
+$('introAll').onclick=skipIntro
+$('introCopy').onclick=async()=>{await copyCommand($('introCommand'));introCopied=true;render()}
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
 $('clearStaged').onclick=()=>{staged=[];pending=null;notice='';render()}
@@ -1201,5 +1486,5 @@ for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>
   try{localStorage.setItem(langKey,lang)}catch{}
   render()
 }
-render();sweepStorage();initName();start()
+render();sweepStorage();initName();takeShared();start()
 </script></body></html>
