@@ -255,6 +255,9 @@ async function drop(req,res) {
   }
 }
 let origin, lastPagePoll = 0
+// The web version: devices open it to show up in the list, so the page offers its address and a QR code for it.
+const siteUrl = 'https://d1sna.github.io/perekin/'
+let site
 // Devices on one network find each other in a public PeerJS room named after a hash of the network's
 // public address, the same way the web version does. The page joins it; the server only works out the name.
 let lobby = ''
@@ -281,7 +284,8 @@ const ui = server(async (req,res) => {
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({ui:Date.now()-lastPagePoll < 4000}))
   if (req.method === 'GET' && req.url === '/state') {
     if (req.headers['sec-fetch-site']) lastPagePoll = Date.now()
-    const state = {host:ip, lobby, push:push.snapshot(), share:current ? shareState(current) : null, receive:receive.snapshot()}
+    site = site || {url:siteUrl, svg:qrSvg(siteUrl)}
+    const state = {host:ip, lobby, site, push:push.snapshot(), share:current ? shareState(current) : null, receive:receive.snapshot()}
     return res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(state))
   }
   if (dev && req.method === 'GET' && req.url === '/dev/version')

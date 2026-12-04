@@ -107,6 +107,40 @@ html.app body{display:block;padding:0;background:var(--card)}
 html.app .card{width:100%;min-height:100vh;padding:46px 22px 20px;border:0;border-radius:0;box-shadow:none}
 html.app .card.dragging{box-shadow:inset 0 0 0 3px var(--accent)}
 html.app button{cursor:default}
+/* Compact view: only the devices that are online, the way AirDrop shows them. The classic view with the
+   QR code and the receive tab stays one tap away. */
+#compact{display:none}
+html.compact .tabs,html.compact .panel,html.compact .foot{display:none!important}
+html.compact #compact{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+html.compact .card{width:min(100%,360px);min-height:480px;gap:14px}
+html.app.compact .card{width:100%;min-height:100vh;padding:42px 18px 14px}
+.chip{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--accent-soft)}
+.chip-text{flex:1;min-width:0;text-align:left}
+.chip-name{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-note{font-size:12px;color:var(--muted)}
+.chip .btn{flex:none;min-height:30px;padding:2px 10px;font-size:13px;border-radius:9px;background:var(--card)}
+.c-title{font-size:13px;font-weight:650;color:var(--muted);text-align:center}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px}
+.tile{width:102px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:16px;transition:background .15s}
+.tile:hover,.tile.over{background:var(--accent-soft)}
+.avatar{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--soft);color:var(--accent);transition:transform .15s}
+.tile.over .avatar{transform:scale(1.08)}
+.tile.away .avatar{color:var(--muted)}
+.avatar svg{width:28px;height:28px}
+.tile-name{max-width:100%;font-size:13px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tile-note{font-size:11px;color:var(--muted);text-align:center;min-height:14px}
+.tile-note.ok{color:var(--ok)}.tile-note.live{color:var(--accent)}
+.c-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.c-empty .qr{width:132px;height:132px;padding:6px;border-radius:14px}
+.radar{position:relative;width:54px;height:54px;border-radius:50%;background:var(--accent-soft)}
+.radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:radar 2.4s ease-out infinite}
+.radar::after{animation-delay:1.2s}
+@keyframes radar{from{transform:scale(.6);opacity:.7}to{transform:scale(1.9);opacity:0}}
+.c-spacer{flex:1}
+.linkish{align-self:center;padding:6px 10px;font-size:13px;font-weight:600;color:var(--accent);border-radius:8px}
+.linkish:hover{background:var(--accent-soft)}
+html:not(.compact) #toCompact{display:block}
+#toCompact{display:none;margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main class="card">
@@ -123,6 +157,24 @@ html.app button{cursor:default}
 <div class="inbox" id="inbox" hidden>
   <div class="inbox-ask" id="inboxAsk" hidden><p id="inboxAskText"></p><div class="actions"><button type="button" class="btn" id="inboxDecline" data-t="Decline"></button><button type="button" class="btn primary" id="inboxAccept" data-t="Accept"></button></div></div>
   <ul class="near-list" id="inboxList"></ul>
+</div>
+<div id="compact">
+  <div class="chip" id="cChip" hidden>
+    <div class="chip-text"><p class="chip-name" id="cChipName"></p><p class="chip-note" id="cChipNote"></p></div>
+    <button type="button" class="btn" id="cChipCancel" data-t="Cancel"></button>
+  </div>
+  <p class="c-title" id="cTitle"></p>
+  <div class="grid" id="cGrid"></div>
+  <div class="c-empty" id="cEmpty">
+    <span class="radar" aria-hidden="true"></span>
+    <p class="lead" data-t="Looking for devices"></p>
+    <p class="hint" data-t="Open the site on the other device in this network and it will appear here."></p>
+    <div class="qr"><img id="siteQr" alt="" data-t-alt="QR code"></div>
+    <p class="hint" id="siteUrl"></p>
+  </div>
+  <p class="notice" role="status" id="cNotice"></p>
+  <div class="c-spacer"></div>
+  <button type="button" class="linkish" id="toClassic" data-t="QR code and other ways"></button>
 </div>
 <div class="panel" id="sendPanel">
   <section id="pick">
@@ -180,6 +232,7 @@ html.app button{cursor:default}
   <p class="notice" role="status" id="receiveStatus"></p>
 </div>
 <p class="foot" data-t="Both devices must be on the same Wi-Fi network."></p>
+<button type="button" class="linkish" id="toCompact" data-t="Back to devices"></button>
 </main>
 <script>
 const ru={
@@ -193,7 +246,10 @@ const ru={
   'Waiting for the other device':'Ждём второе устройство','Opened on the other device':'Открыто на втором устройстве',
   'Sending · {pct}%':'Передаётся · {pct} %','File sent':'Файл передан',
   'Transfer paused, the other device can resume it':'Передача прервана, второе устройство может её продолжить',
-  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
+  'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…',
+  'Looking for devices':'Ищем устройства','Open the site on the other device in this network and it will appear here.':'Откройте сайт на другом устройстве в этой сети — оно появится здесь.',
+  'QR code and other ways':'QR-код и другие способы','Back to devices':'Назад к устройствам','Tap a device to send it a file':'Нажмите на устройство, чтобы отправить файл',
+  'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
@@ -216,6 +272,8 @@ const ru={
   'Could not reach the local server.':'Нет связи с локальным сервером.'
 }
 const icons={
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  computer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2.5 19.5h19"/></svg>',
   inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>',
   ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
@@ -246,7 +304,7 @@ const qrSrc=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 function setQr(img,svg){if(img.dataset.svg!==svg){img.dataset.svg=svg;img.src=qrSrc(svg)}}
 function setBar(bar,pct){bar.firstElementChild.style.width=pct+'%'}
 
-const state={host:'',lobby:'',push:{key:'',devices:[]},share:null,receive:{phase:'off'}}
+const state={host:'',lobby:'',site:{url:'',svg:''},push:{key:'',devices:[]},share:null,receive:{phase:'off'}}
 const copied={}
 const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
 let tabName='send',notice=null,picking=false,preparation=null,offline=false,loaded=false,epoch=0,timer
@@ -333,6 +391,7 @@ function render(){
     drawNearby(share)
   }
   drawInbox()
+  drawCompact()
   $('status').textContent=notice&&notice.tab==='send'?t(notice.key):''
   $('status').classList.toggle('info',!!notice&&neutral.has(notice.key))
   $('receiveStatus').textContent=notice&&notice.tab==='receive'?t(notice.key):''
@@ -384,6 +443,8 @@ async function post(path,headers={}){
 
 async function select(){
   if(picking||preparation)return
+  // In the app the file dialog is the Mac's own, which opens at once; the app then shares the chosen file.
+  if(nativeApp)return nativeApp.postMessage({pick:true})
   picking=true;say('')
   try{
     const response=await post('/share',{'X-Lang':lang})
@@ -517,7 +578,7 @@ function nearTab(){
     return saved
   }catch{return fresh()}
 }
-const NEAR_BEAT=10000,NEAR_SILENT=35000
+const NEAR_BEAT=3000,NEAR_SILENT=9000
 near.tab=nearTab();near.heard=0
 const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer',tab:near.tab})
 function nearListed(entry){
@@ -542,6 +603,8 @@ function enterNearby(){
   candidate.on('open',()=>{
     candidate.on('connection',member=>{
       member.on('data',data=>{
+        // A page that is being closed says so, and leaves the list at once.
+        if(data?.left){if(near.members.delete(member))nearAnnounce();return member.close()}
         const entry=nearListed(data)
         if(!entry||(near.members.size>=24&&!near.members.has(member)))return member.close()
         for(const [other,known] of near.members)if(other!==member&&entry.tab&&known.tab===entry.tab){near.members.delete(other);other.close()}
@@ -562,7 +625,10 @@ function enterNearby(){
       const link=near.peer.connect(room,{serialization:'json',metadata:{lobby:true}})
       near.hub=link
       link.on('open',()=>{near.heard=Date.now();link.send(nearMe())})
-      link.on('data',list=>{near.heard=Date.now();near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id&&entry.tab!==near.tab).slice(0,24);render()})
+      link.on('data',list=>{
+        if(list?.closing)return nearLost(link)
+        near.heard=Date.now();near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id&&entry.tab!==near.tab).slice(0,24);render()
+      })
       link.on('close',()=>nearLost(link));link.on('error',()=>nearLost(link))
       setTimeout(()=>{if(near.hub===link&&!link.open){link.close();nearLost(link)}},15000)
     }else if(['network','server-error','socket-error','socket-closed'].includes(error.type)){
@@ -826,12 +892,103 @@ function drawInbox(){
 }
 $('inboxAccept').onclick=()=>inboxAnswer(true)
 $('inboxDecline').onclick=()=>inboxAnswer(false)
+addEventListener('pagehide',()=>{
+  try{
+    if(near.hub?.open)near.hub.send({left:true})
+    for(const member of near.members.keys())if(member.open)member.send({closing:true})
+  }catch{}
+})
 // PeerJS comes from a CDN; without internet the nearby list simply stays hidden and the QR code still works.
 const peerScript=document.createElement('script')
 peerScript.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
 peerScript.onload=startNearby
 document.head.append(peerScript)
+// The compact view: one tile per device. A tap on a tile (or a file dropped on it) sends to that device.
+let compact=true
+try{compact=localStorage.getItem('perekin-view')!=='classic'}catch{}
+function setView(wanted){
+  compact=wanted
+  try{localStorage.setItem('perekin-view',compact?'compact':'classic')}catch{}
+  document.documentElement.classList.toggle('compact',compact)
+  // The app window follows the view: small for the device list, taller for the classic one.
+  nativeApp?.postMessage({size:compact?[360,500]:[440,770]})
+  render()
+}
+function compactDevices(){
+  const online=near.list.filter(entry=>entry.role!=='app')
+  return [...online,...state.push.devices.filter(known=>!online.some(entry=>entry.device===known.device))]
+}
+function tileNote(device,share){
+  const asked=device.id?near.asked[device.id]:'',called=near.called[device.device]
+  if(asked==='accepted'&&share){
+    const size=Number(share.size)
+    if(share.active)return ['live',t('Sending {pct}%',{pct:size?Math.min(100,Math.floor(share.delivered/size*100)):100})]
+    if(share.delivered>=size&&share.delivered>0)return ['ok',t('Sent')]
+    return ['ok',t('Accepted')]
+  }
+  if(asked==='asked')return ['live',t('Asking…')]
+  if(asked==='declined')return ['',t('Declined')]
+  if(called==='sent')return ['live',t('Notification sent')]
+  if(called==='working')return ['live',t('Sending…')]
+  if(called==='failed')return ['',t('Could not notify')]
+  return ['',device.id?'':t('offline')]
+}
+function pickDevice(device){
+  const share=state.share
+  if(!share){near.target=device;return select()}
+  if(device.id)offerTo(device);else callDevice(device,share)
+}
+function drawCompact(){
+  if(!compact)return
+  const share=state.share,devices=compactDevices()
+  $('cChip').hidden=!share
+  if(share){
+    $('cChipName').textContent=share.name
+    $('cChipNote').textContent=sizeLabel(Number(share.size))
+  }
+  $('cTitle').hidden=!devices.length
+  $('cTitle').textContent=t(share?'Choose who gets it':'Tap a device to send it a file')
+  $('cEmpty').hidden=devices.length>0
+  $('cGrid').hidden=!devices.length
+  if(state.site.svg)setQr($('siteQr'),state.site.svg)
+  $('siteUrl').textContent=state.site.url.replace(/^https:\/\//,'').replace(/\/$/,'')
+  $('cNotice').textContent=notice?t(notice.key):''
+  $('cNotice').classList.toggle('info',!!notice&&neutral.has(notice.key))
+  const rows=devices.map(device=>[device.id||'',device.device||'',device.name,device.kind,...tileNote(device,share)])
+  const signature=lang+JSON.stringify(rows)
+  if($('cGrid').dataset.signature===signature)return
+  $('cGrid').dataset.signature=signature;$('cGrid').textContent=''
+  devices.forEach((device,index)=>{
+    const tile=document.createElement('button'),[,,name,kind,tone,note]=rows[index]
+    tile.type='button';tile.className='tile'+(device.id?'':' away');tile.dataset.index=index
+    tile.innerHTML='<span class="avatar">'+icons[kind==='phone'?'phone':'computer']+'</span><span class="tile-name"></span><span class="tile-note '+tone+'"></span>'
+    tile.querySelector('.tile-name').textContent=name||t('Device')
+    tile.querySelector('.tile-note').textContent=note
+    tile.onclick=()=>pickDevice(device)
+    $('cGrid').append(tile)
+  })
+}
+// While a file is dragged over the window, the tile under the pointer lights up.
+addEventListener('dragover',event=>{
+  const tile=event.target.closest?.('.tile')
+  for(const other of document.querySelectorAll('.tile.over'))if(other!==tile)other.classList.remove('over')
+  tile?.classList.add('over')
+},true)
+for(const type of ['dragleave','drop'])addEventListener(type,()=>{for(const tile of document.querySelectorAll('.tile.over'))tile.classList.remove('over')},true)
+$('toClassic').onclick=()=>setView(false)
+$('toCompact').onclick=()=>setView(true)
+$('cChipCancel').onclick=()=>$('cancel').click()
+document.documentElement.classList.toggle('compact',compact)
+if(!compact)nativeApp?.postMessage({size:[440,770]})
 // Called by the Mac app after it shared a file dropped on its window or icon, or sent from the Share menu.
-window.perekinShared=()=>{card.classList.remove('dragging');tabName='send';notice=null;render();refresh()}
+// The file dialog of the app was closed without a choice: forget the device it was opened for.
+window.perekinPickCanceled=()=>{near.target=null}
+window.perekinShared=(x,y)=>{
+  card.classList.remove('dragging');tabName='send';notice=null
+  // A file dropped on a device's tile goes to that device as soon as the share exists.
+  const tile=typeof x==='number'?document.elementFromPoint(x,y)?.closest('.tile'):null
+  if(tile)near.target=compactDevices()[Number(tile.dataset.index)]||null
+  render();refresh()
+}
 render();refresh()
 </script></body></html>

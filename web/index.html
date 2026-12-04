@@ -112,6 +112,12 @@ button.item .item-icon{grid-row:auto}
 button.item .item-text{min-width:0;overflow:hidden;text-align:left}
 button.item .item-name{display:block}
 button.item .btn.small{color:var(--accent)}
+.linkish{align-self:center;padding:6px 10px;font-size:13px;font-weight:600;color:var(--accent);border-radius:8px}
+.linkish:hover{background:var(--accent-soft)}
+.install{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border-radius:14px;background:var(--soft)}
+.install .hint{max-width:none;font-size:13px}
+.install code{align-self:stretch;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;overflow-wrap:anywhere;user-select:all}
+.install .btn{background:var(--card)}
 .foot{font-size:13px;color:var(--muted);text-align:center}
 .me{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted)}
 .me input{flex:0 1 190px;min-width:0;font:inherit;font-weight:600;color:var(--text);padding:5px 9px;border:1px solid transparent;border-radius:8px;background:var(--soft);text-overflow:ellipsis}
@@ -170,6 +176,12 @@ button.item .btn.small{color:var(--accent)}
   <p class="hint" data-t="Waiting for a file? Keep this page open: the sender will see this device nearby."></p>
   <div class="actions"><button type="button" class="btn" id="showInvite" data-t="Show a QR code to receive"></button></div>
   <p class="hint" id="pushNote" hidden></p>
+  <button type="button" class="linkish" id="macApp" data-t="Perekin app for Mac" hidden></button>
+  <div class="install" id="macInstall" hidden>
+    <p class="hint" data-t="The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:"></p>
+    <code id="macCommand"></code>
+    <button type="button" class="btn small" id="copyInstall"></button>
+  </div>
 </section>
 
 <section class="view" id="invite" hidden>
@@ -233,7 +245,8 @@ const ru={
   'Devices nearby':'Устройства рядом','Send to a device nearby':'Отправить устройству рядом','Send a file':'Отправить файл','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
   'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
-  'Show a QR code to receive':'Показать QR-код для приёма',
+  'Show a QR code to receive':'Показать QR-код для приёма','Perekin app for Mac':'Приложение Perekin для Mac','Copy the command':'Скопировать команду','Copied':'Скопировано',
+  'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и умеет звать другие устройства уведомлением. Чтобы установить, вставьте эту строку в Терминал:',
   'Turn on notifications from the Mac':'Включите уведомления от Mac','Turn on':'Включить','Not now':'Не сейчас','The Mac will be able to call this device when it has a file for it, even while this site is closed.':'Mac сможет позвать это устройство, когда у него будет для вас файл, — даже если сайт закрыт.','Turning notifications on…':'Включаем уведомления…',
   'Notifications from the Mac are on: it can call this device even when the site is closed.':'Уведомления от Mac включены: он сможет позвать это устройство, даже когда сайт закрыт.',
   'Could not turn notifications on. Allow them for this site and try again.':'Не удалось включить уведомления. Разрешите их для этого сайта и попробуйте снова.','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
@@ -499,7 +512,7 @@ function tabNumber(){
   }catch{return randomId().slice(0,16)}
 }
 let myTab=tabNumber(),kicks=0
-const BEAT=10000,SILENT=35000 // Every page reports regularly; one that stays silent is dropped from the list.
+const BEAT=3000,SILENT=9000 // Every page reports regularly; one that stays silent is dropped from the list.
 let heard=0
 // A browser keeps one number for good; the Mac app uses it to recognise a device it may notify.
 function deviceNumber(){
@@ -527,6 +540,8 @@ async function enterLobby(){
   candidate.on('open',()=>{
     candidate.on('connection',member=>{
       member.on('data',data=>{
+        // A page that is being closed says so, and leaves the list at once.
+        if(data?.left){if(members.delete(member))announce();return member.close()}
         const entry=listed(data)
         if(!entry||(members.size>=24&&!members.has(member)))return member.close()
         // The same tab reporting over a new connection has reloaded: its old entry goes.
@@ -549,7 +564,11 @@ async function enterLobby(){
       const link=peer.connect(lobbyId,{serialization:'json',metadata:{lobby:true}})
       hub=link
       link.on('open',()=>{heard=Date.now();link.send(me())})
-      link.on('data',list=>{heard=Date.now();nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab).slice(0,24);render()})
+      link.on('data',list=>{
+        // The hub is closing: look for a new one right away instead of waiting for silence.
+        if(list?.closing)return lobbyLost(link)
+        heard=Date.now();nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab).slice(0,24);render()
+      })
       link.on('close',()=>lobbyLost(link));link.on('error',()=>lobbyLost(link))
       setTimeout(()=>{if(hub===link&&!link.open){link.close();lobbyLost(link)}},15000)
     }else if(['network','server-error','socket-error','socket-closed'].includes(error.type)){
@@ -592,6 +611,8 @@ setInterval(()=>{
 
 // Notifications: this device subscribes to push messages signed by one Mac's key and hands the subscription
 // to that Mac's app, which can then call the device while the site is closed.
+const installCommand='curl -fsSL '+location.origin+location.pathname.replace(/[^/]*$/,'')+'install.sh | bash'
+let installShown=false,installCopied=false
 let pushState='',pushSkipped=false
 try{pushSkipped=sessionStorage.getItem('perekin-push-skipped')==='1'}catch{}
 try{if(localStorage.getItem('perekin-push-key')&&window.Notification?.permission==='granted')pushState='on'}catch{}
@@ -966,6 +987,11 @@ function draw(){
     :'The Mac will be able to call this device when it has a file for it, even while this site is closed.')
   $('pushNote').hidden=pushState!=='on'
   $('pushNote').textContent=pushState==='on'?t('Notifications from the Mac are on: it can call this device even when the site is closed.'):''
+  // The Mac app is offered on Macs; the command installs it from this site's address.
+  $('macApp').hidden=myKind!=='computer'||!/Mac/.test(navigator.userAgent)
+  $('macInstall').hidden=$('macApp').hidden||!installShown
+  $('macCommand').textContent=installCommand
+  $('copyInstall').textContent=t(installCopied?'Copied':'Copy the command')
   $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
   $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
@@ -1030,6 +1056,10 @@ $('pick').onclick=$('pickFirst').onclick=()=>{chosenDevice=null;$('picker').clic
 // A closed file dialog forgets the device it was opened for.
 $('picker').addEventListener('cancel',()=>{chosenDevice=null})
 $('enablePush').onclick=enablePush
+$('macApp').onclick=()=>{installShown=!installShown;render()}
+$('copyInstall').onclick=async()=>{
+  try{await navigator.clipboard.writeText(installCommand);installCopied=true;render();setTimeout(()=>{installCopied=false;render()},2000)}catch{}
+}
 $('skipPush').onclick=()=>{pushSkipped=true;try{sessionStorage.setItem('perekin-push-skipped','1')}catch{};render()}
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
@@ -1083,7 +1113,13 @@ window.addEventListener('beforeunload',event=>{
 })
 window.addEventListener('hashchange',()=>location.reload())
 // Leaving the page frees its place in the lobby at once instead of after a timeout.
-window.addEventListener('pagehide',()=>{hub?.close();lobbyPeer?.destroy();peer?.destroy()})
+window.addEventListener('pagehide',()=>{
+  try{
+    if(hub?.open)hub.send({left:true})
+    for(const member of members.keys())if(member.open)member.send({closing:true})
+  }catch{}
+  hub?.close();lobbyPeer?.destroy();peer?.destroy()
+})
 window.addEventListener('online',render);window.addEventListener('offline',render)
 document.addEventListener('visibilitychange',render)
 for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{

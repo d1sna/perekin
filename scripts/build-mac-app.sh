@@ -14,13 +14,16 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/server" "$SHARE/Contents/MacOS"
 
 cp "$SOURCE/Info.plist" "$APP/Contents/Info.plist"
-swiftc -O -o "$APP/Contents/MacOS/Perekin" "$SOURCE/App.swift" -framework Cocoa -framework WebKit
+# Both processor families, so one download works on Apple silicon and Intel Macs.
+for arch in arm64 x86_64; do
+  swiftc -O -target $arch-apple-macos13.0 -o "$WORK/Perekin-$arch" "$SOURCE/App.swift" -framework Cocoa -framework WebKit
+  swiftc -O -target $arch-apple-macos13.0 -parse-as-library -application-extension -module-name PerekinShare \
+    -Xlinker -e -Xlinker _NSExtensionMain -o "$WORK/PerekinShare-$arch" "$SOURCE/Share.swift" -framework Cocoa
+done
+lipo -create "$WORK/Perekin-arm64" "$WORK/Perekin-x86_64" -output "$APP/Contents/MacOS/Perekin"
 
 cp "$SOURCE/Share-Info.plist" "$SHARE/Contents/Info.plist"
-# An extension has no main of its own: the system entry point loads the principal class.
-swiftc -O -parse-as-library -application-extension -module-name PerekinShare \
-  -Xlinker -e -Xlinker _NSExtensionMain \
-  -o "$SHARE/Contents/MacOS/PerekinShare" "$SOURCE/Share.swift" -framework Cocoa
+lipo -create "$WORK/PerekinShare-arm64" "$WORK/PerekinShare-x86_64" -output "$SHARE/Contents/MacOS/PerekinShare"
 
 cp -R "$ROOT/bidirectional" "$ROOT/vendor" "$APP/Contents/Resources/server/"
 rm -f "$APP/Contents/Resources/server/bidirectional/dev.cjs"
@@ -39,4 +42,6 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - --entitlements "$SOURCE/Share.entitlements" "$SHARE"
 codesign --force --sign - "$APP"
 touch "$APP"
+# The archive the installer downloads from the release page.
+ditto -c -k --keepParent "$APP" "$ROOT/dist/Perekin.zip"
 echo "Built $APP"

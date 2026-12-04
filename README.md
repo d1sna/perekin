@@ -45,21 +45,23 @@ Open the `127.0.0.1` address printed in the terminal in a browser on the Mac. Bo
 
 ### Mac app
 
-To use the local app without a terminal or a browser, build it once:
+Install it with one line in Terminal (the web version shows the same line on a Mac under **Perekin app for Mac**):
 
 ```sh
-npm run build:app
+curl -fsSL https://d1sna.github.io/perekin/install.sh | bash
 ```
 
-This creates `dist/Perekin.app`; move it to Applications and open it once. Building needs the Xcode Command Line Tools (`xcode-select --install`); the app uses the Node.js already installed on the Mac.
+The script downloads the app from the latest release into Applications and opens it. The app runs its server on Node.js: one that is already installed (version 20 or newer) is used, otherwise the script fetches a private copy from nodejs.org into `~/Library/Application Support/Perekin/node` and checks its checksum. Running the line again updates the app.
 
-- The app is a single small window with the transfer page, without browser chrome. Opening it starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps the server running and a click on the Dock icon brings the window back.
-- To send a file: drop it on the window or on the Dock icon, or choose **Share → Perekin** in Finder's context menu. The file is shared straight from disk.
-- Devices on the same network that have the web version open are listed on the start screen: **Send a file** next to one opens the file dialog and the chosen file goes to that device. The same devices appear under the QR code once a file is chosen another way. **Send** asks such a device whether it wants the file; when its user agrees, a tab opens there, the download starts by itself straight from the Mac at the speed of the local network, and the tab closes.
-- The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they arrive over the web version's WebRTC channel and are saved to Downloads.
-- The app switches its Share menu item on when it starts. If Perekin is still missing from the menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
+- The app is one small window with the devices that are online, the way AirDrop shows them: every device on the same network that has the web version open. Click a device and choose a file, or drop a file on it, and the file is offered to that device; when its user agrees, it downloads straight from the Mac at the speed of the local network.
+- A file can also come first: drop it on the window or the Dock icon, or choose **Share → Perekin** in Finder, then click who gets it.
+- Devices that allowed notifications stay in the window as "offline"; clicking one sends a notification asking to open the site.
+- The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they are saved to Downloads.
+- **QR code and other ways** opens the classic view: a QR code for the chosen file and a tab for receiving by link, both working without the web version.
+- Opening the app starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps it running and a click on the Dock icon brings the window back.
+- If Perekin is missing from the Share menu, enable it in System Settings → General → Login Items & Extensions → Sharing.
 
-The app is signed ad hoc, not with an Apple developer certificate, so it runs as is on the Mac that built it, while another Mac will ask to confirm the first launch and may not load the Share extension. Rebuild the app after changing the server or the pages: it carries its own copy of them.
+To build the app from source instead, run `npm run build:app`: it needs the Xcode Command Line Tools and creates `dist/Perekin.app` for Apple silicon and Intel Macs, plus `dist/Perekin.zip`, the archive attached to a release. The app is signed ad hoc, not with an Apple developer certificate; installed by the script it starts without warnings, while a copy downloaded with a browser has to be confirmed on first launch.
 
 ### Sending from the Mac
 

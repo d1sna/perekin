@@ -9,12 +9,14 @@ let origin = "http://127.0.0.1:\(port)"
 
 /// Web view that hands dropped files to the app, so they are shared by path instead of being copied through the page.
 final class PageView: WKWebView {
-  var onFiles: (([URL]) -> Void)?
+  var onFiles: (([URL], NSPoint) -> Void)?
 
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
     let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
     if let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !urls.isEmpty {
-      onFiles?(urls)
+      // The page gets the drop point in its own coordinates, to tell which device the file landed on.
+      let point = convert(sender.draggingLocation, from: nil)
+      onFiles?(urls, NSPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y))
       return true
     }
     return super.performDragOperation(sender)
@@ -76,9 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let configuration = WKWebViewConfiguration()
     configuration.applicationNameForUserAgent = "PerekinApp"
     configuration.userContentController.add(self, name: "perekin")
-    page = PageView(frame: NSRect(x: 0, y: 0, width: 440, height: 770), configuration: configuration)
+    page = PageView(frame: NSRect(x: 0, y: 0, width: 360, height: 500), configuration: configuration)
     page.setValue(false, forKey: "drawsBackground")
-    page.onFiles = { [weak self] urls in self?.share(urls[0].path) }
+    page.onFiles = { [weak self] urls, point in self?.share(urls[0].path, at: point) }
 
     window = NSWindow(contentRect: page.frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
     window.title = "Perekin"
@@ -92,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     window.contentView = page
     window.center()
-    window.setFrameAutosaveName("PerekinWindowTall")
+    window.setFrameAutosaveName("PerekinWindowCompact")
   }
 
   private func showWindow() {
@@ -133,6 +135,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       NSPasteboard.general.setString(text, forType: .string)
     }
     if body["drag"] != nil { beginWindowDrag() }
+    if body["pick"] != nil { chooseFile() }
+    // The page asks for a small window for the device list and a taller one for the classic view.
+    if let size = body["size"] as? [Double], size.count == 2 {
+      var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: size[0], height: size[1]))
+      frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+      window.setFrame(frame, display: true, animate: window.isVisible)
+    }
+  }
+
+  /// The page asks for a file: the native panel opens at once, unlike a dialog started through a script.
+  private func chooseFile() {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = false
+    panel.allowsMultipleSelection = false
+    NSApp.activate(ignoringOtherApps: true)
+    panel.begin { [weak self] response in
+      guard let self else { return }
+      if response == .OK, let url = panel.url { self.share(url.path) }
+      else { self.page.evaluateJavaScript("window.perekinPickCanceled && window.perekinPickCanceled()") }
+    }
   }
 
   /// The web view takes every mouse event, so the window follows the pointer by hand until the button is released.
@@ -207,7 +230,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func findNode() -> String? {
     let home = FileManager.default.homeDirectoryForCurrentUser.path
-    let candidates = ["/opt/homebrew/bin/node", "/usr/local/bin/node", home + "/.volta/bin/node"]
+    // The installer puts a private copy of Node.js next to the app's data when the Mac has none.
+    let candidates = [home + "/Library/Application Support/Perekin/node/bin/node", "/opt/homebrew/bin/node", "/usr/local/bin/node", home + "/.volta/bin/node"]
     if let found = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) { return found }
     // Version managers put node on the PATH of an interactive login shell only.
     let shell = Process()
@@ -225,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   // MARK: Sharing
 
-  private func share(_ path: String) {
+  private func share(_ path: String, at point: NSPoint? = nil) {
     guard ready else { pending = [path]; return }
     var allowed = CharacterSet.alphanumerics
     allowed.insert(charactersIn: "-_.~")
@@ -233,7 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     request("POST", "/share", headers: ["X-File-Path": encoded]) { [weak self] code in
       guard let self else { return }
       self.showWindow()
-      self.page.evaluateJavaScript("window.perekinShared && window.perekinShared()")
+      let place = point.map { "\($0.x),\($0.y)" } ?? ""
+      self.page.evaluateJavaScript("window.perekinShared && window.perekinShared(\(place))")
       if code == 409 { self.warn("Another operation is in progress. Try again in a moment.") }
       else if code != 200 { self.warn("Could not share this item. Choose a single file, not a folder.") }
     }
