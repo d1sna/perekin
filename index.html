@@ -543,9 +543,22 @@ function rememberDevice(device,name,kind){
   try{localStorage.setItem('perekin-known',JSON.stringify(known))}catch{}
 }
 const rememberPeer=()=>{if(live&&peerDevice)rememberDevice(peerDevice,peerName,peerKind)}
-const me=()=>({id:peer.id,name:myName,kind:myKind,tab:myTab,device:myDevice})
+// When this tab was last in front; with several tabs open, a device is reached through the one used last.
+let activeAt=Date.now()
+const me=()=>({id:peer.id,name:myName,kind:myKind,tab:myTab,device:myDevice,active:activeAt})
 function listed(entry){
-  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:''}:null
+  return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:'',active:Math.max(0,Number(entry.active)||0)}:null
+}
+// Every tab of a browser joins the lobby, but they are one device: it is listed once, through the tab used last.
+// Other tabs of this browser are not listed at all.
+function oneEntryPerDevice(list){
+  const chosen=new Map()
+  for(const entry of list){
+    if(entry.device&&entry.device===myDevice)continue
+    const key=entry.device||entry.id,held=chosen.get(key)
+    if(!held||entry.active>held.active)chosen.set(key,entry)
+  }
+  return [...chosen.values()]
 }
 async function enterLobby(){
   if(invited||lobbyPeer||hub||!peer||peer.destroyed)return
@@ -587,7 +600,7 @@ async function enterLobby(){
       link.on('data',list=>{
         // The hub is closing: look for a new one right away instead of waiting for silence.
         if(list?.closing)return lobbyLost(link)
-        heard=Date.now();nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab).slice(0,24);meetPending();render()
+        heard=Date.now();nearby=oneEntryPerDevice((Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab)).slice(0,24);meetPending();render()
       })
       link.on('close',()=>lobbyLost(link));link.on('error',()=>lobbyLost(link))
       setTimeout(()=>{if(hub===link&&!link.open){link.close();lobbyLost(link)}},15000)
@@ -614,7 +627,7 @@ function announce(){
   if(lobbyPeer?.open){
     const all=[me(),...[...members.values()].map(({seen,...entry})=>entry)]
     for(const member of members.keys())if(member.open)member.send(all)
-    nearby=all.filter(entry=>entry.id!==peer.id);meetPending();render()
+    nearby=oneEntryPerDevice(all.filter(entry=>entry.id!==peer.id));meetPending();render()
   }else if(hub?.open)hub.send(me())
 }
 // The heartbeat: members report to the hub, the hub drops the silent ones and answers everyone with the list,
@@ -1179,7 +1192,10 @@ window.addEventListener('pagehide',()=>{
   hub?.close();lobbyPeer?.destroy();peer?.destroy()
 })
 window.addEventListener('online',render);window.addEventListener('offline',render)
-document.addEventListener('visibilitychange',render)
+// A tab brought to front becomes the one its device is reached through.
+const cameForward=()=>{if(document.visibilityState!=='visible')return;activeAt=Date.now();if(peer?.open)announce()}
+document.addEventListener('visibilitychange',()=>{cameForward();render()})
+window.addEventListener('focus',cameForward)
 for(const button of document.querySelectorAll('[data-lang]'))button.onclick=()=>{
   lang=button.dataset.lang
   try{localStorage.setItem(langKey,lang)}catch{}
