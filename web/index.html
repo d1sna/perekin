@@ -230,7 +230,7 @@ const ru={
   'They will be sent to the other device.':'Они отправятся на второе устройство.','Drop the files to send them':'Отпустите файлы, чтобы отправить',
   'Files go directly between the two devices and are not stored on a server.':'Файлы идут напрямую между двумя устройствами и не хранятся на сервере.',
   'Start a new session':'Начать новый сеанс',
-  'Devices nearby':'Устройства рядом','Send to a device nearby':'Отправить устройству рядом','Connect':'Подключиться','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
+  'Devices nearby':'Устройства рядом','Send to a device nearby':'Отправить устройству рядом','Send a file':'Отправить файл','Send':'Отправить','Or scan the code':'Или отсканируйте код','Ready':'Готово к передаче',
   'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
   'Show a QR code to receive':'Показать QR-код для приёма',
@@ -294,7 +294,7 @@ let initiated=false,live=false,target=null,request=null,trusted='',notice=''
 // Nearby devices: pages on the same network meet in a lobby named after the network's public address.
 let lobbyId='',lobbyPeer=null,hub=null,nearby=[],offer=null
 // Files are chosen first and wait here until there is a device to send them to.
-let staged=[],showInvite=false
+let staged=[],showInvite=false,chosenDevice=null
 const members=new Map()
 
 function randomId(){
@@ -994,8 +994,9 @@ function draw(){
         button.type='button';button.className='item'
         button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span></span><span class="btn small"></span>'
         button.querySelector('.item-name').textContent=device.name||t('Device')
-        button.querySelector('.btn').textContent=t(staging?'Send':'Connect')
-        button.onclick=()=>connectTo(device)
+        button.querySelector('.btn').textContent=t(staging?'Send':'Send a file')
+        // With files already chosen they go to the device; otherwise the file dialog opens first.
+        button.onclick=()=>{if(staged.length)return connectTo(device);chosenDevice=device;$('picker').click()}
         row.append(button);$('nearbyList').append(row)
       }
     }
@@ -1025,13 +1026,21 @@ function draw(){
 }
 function render(){if(!frame)frame=requestAnimationFrame(draw)}
 
-$('pick').onclick=$('pickFirst').onclick=()=>$('picker').click()
+$('pick').onclick=$('pickFirst').onclick=()=>{chosenDevice=null;$('picker').click()}
+// A closed file dialog forgets the device it was opened for.
+$('picker').addEventListener('cancel',()=>{chosenDevice=null})
 $('enablePush').onclick=enablePush
 $('skipPush').onclick=()=>{pushSkipped=true;try{sessionStorage.setItem('perekin-push-skipped','1')}catch{};render()}
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
 $('clearStaged').onclick=()=>{staged=[];notice='';render()}
-$('picker').onchange=()=>{add($('picker').files);$('picker').value=''}
+$('picker').onchange=()=>{
+  const device=chosenDevice
+  chosenDevice=null
+  add($('picker').files);$('picker').value=''
+  // Files picked for a device from the nearby list go straight to it.
+  if(device&&staged.length&&phase==='waiting'&&!conn)connectTo(device)
+}
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(inviteUrl);copied=true;render();setTimeout(()=>{copied=false;render()},2000)}catch{}
 }

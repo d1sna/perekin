@@ -9,7 +9,7 @@ Send files straight from one device to another, without uploading them to a clou
 
 Live at https://d1sna.github.io/perekin/
 
-Open the page on the sending device. It lists the devices nearby at once: connect to one and every file you choose afterwards goes there, or choose the files first and then pick who gets them. With files chosen the page shows:
+Open the page on the sending device. It lists the devices nearby at once: **Send a file** next to one opens the file dialog and the chosen files go to that device, or choose the files first and then pick who gets them. With files chosen the page shows:
 
 - **Device nearby** — a device on the same network that has the page open. Press **Send** next to it; once its user accepts, the files go there at once.
 - **QR code or link** — scan the code with the receiving device (or open the link there) and the files go there as soon as it connects. This also works across different networks.
