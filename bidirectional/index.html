@@ -583,7 +583,16 @@ near.tab=nearTab();near.heard=0
 const nearMe=()=>({id:near.peer.id,name:'Mac (Perekin)',kind:'computer',tab:near.tab,device:state.push.self})
 function nearListed(entry){
   return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:String(entry.name||'').replace(/[\x00-\x1f]/g,'').slice(0,40),
-    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:''}:null
+    kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:'',active:Math.max(0,Number(entry.active)||0)}:null
+}
+// Every tab of a browser joins the room, but they are one device: it is listed once, through the tab used last.
+function oneEntryPerDevice(list){
+  const chosen=new Map()
+  for(const entry of list){
+    const key=entry.device||entry.id,held=chosen.get(key)
+    if(!held||entry.active>held.active)chosen.set(key,entry)
+  }
+  return [...chosen.values()]
 }
 function startNearby(){
   if(!window.Peer||!window.RTCPeerConnection||near.peer||!state.lobby)return
@@ -627,7 +636,7 @@ function enterNearby(){
       link.on('open',()=>{near.heard=Date.now();link.send(nearMe())})
       link.on('data',list=>{
         if(list?.closing)return nearLost(link)
-        near.heard=Date.now();near.list=(Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id&&entry.tab!==near.tab).slice(0,24);render()
+        near.heard=Date.now();near.list=oneEntryPerDevice((Array.isArray(list)?list:[]).map(nearListed).filter(entry=>entry&&entry.id!==near.peer.id&&entry.tab!==near.tab)).slice(0,24);render()
       })
       link.on('close',()=>nearLost(link));link.on('error',()=>nearLost(link))
       setTimeout(()=>{if(near.hub===link&&!link.open){link.close();nearLost(link)}},15000)
@@ -646,7 +655,7 @@ function nearAnnounce(){
   if(!near.lobbyPeer?.open)return
   const all=[nearMe(),...[...near.members.values()].map(({seen,...entry})=>entry)]
   for(const member of near.members.keys())if(member.open)member.send(all)
-  near.list=all.filter(entry=>entry.id!==near.peer.id);render()
+  near.list=oneEntryPerDevice(all.filter(entry=>entry.id!==near.peer.id));render()
 }
 // The heartbeat: members report to the hub, the hub drops the silent ones and answers everyone with the list,
 // and a member that stops hearing the hub looks for a new one.
