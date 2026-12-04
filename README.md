@@ -112,18 +112,6 @@ npm run dev
 
 Opens the app at the fixed address http://127.0.0.1:43127/. Saving `bidirectional/index.html` reloads the open page within a second and keeps the active share. Saving server code (`bidirectional/mobile-server.cjs`, `bidirectional/receive.cjs`) restarts the server, which revokes links and interrupts transfers. Running the command again while it is active prints the address of the running instance.
 
-On this Mac a dev instance may also run in the background under launchd; the label below is the one it was registered with:
-
-```sh
-launchctl kickstart -k "gui/$(id -u)/local.mac-android-file-transfer.main43127"
-```
-
-```sh
-launchctl remove local.mac-android-file-transfer.main43127
-```
-
-The first command restarts it, the second stops it.
-
 ## Layout
 
 - `bidirectional/mobile-server.cjs` — server: control page, sharing, drag-and-drop staging.
