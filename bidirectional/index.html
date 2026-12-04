@@ -249,7 +249,7 @@ const ru={
   'Copy link':'Копировать ссылку','Link copied':'Ссылка скопирована','Stop sharing':'Остановить','Or send to a device nearby':'Или отправьте устройству рядом','Waiting for an answer…':'Ждём ответа…',
   'Looking for devices':'Ищем устройства','Open the site on the other device in this network and it will appear here.':'Откройте сайт на другом устройстве в этой сети — оно появится здесь.',
   'QR code and other ways':'QR-код и другие способы','Back to devices':'Назад к устройствам','Tap a device to send it a file':'Нажмите на устройство, чтобы отправить файл',
-  'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac wants to send you “{file}”. Open Perekin to get it.':'Этот Mac хочет передать вам «{file}». Откройте Perekin, чтобы получить файл.','Accept':'Принять','Decline':'Отклонить',
+  'Choose who gets it':'Выберите, кому отправить','Sending {pct}%':'Передаётся {pct} %','Sent':'Отправлено','Asking…':'Ждём ответа…','Devices nearby':'Устройства рядом','Send a file':'Отправить файл','offline':'не в сети','Call':'Позвать','Sending…':'Отправляем…','Notification sent':'Уведомление отправлено','Could not notify':'Не удалось уведомить','This Mac is sending you “{file}”. Tap to download.':'Этот Mac передаёт вам «{file}». Нажмите, чтобы скачать.','Accept':'Принять','Decline':'Отклонить',
   '{name} wants to send “{file}” ({size}) to this Mac':'{name} хочет передать на этот Mac «{file}» ({size})','{name} wants to send {n} files ({size}) to this Mac':'{name} хочет передать на этот Mac файлы: {n} шт. ({size})',
   'Receiving {pct}%':'Получено {pct} %','{name} wants to connect to this Mac to send files':'{name} хочет подключиться к этому Mac, чтобы передать файлы','Saved to Downloads':'Сохранён в «Загрузки»','Not received':'Не получен','Accepted':'Принято','Declined':'Отклонено','Device':'Устройство','QR code':'QR-код',
   'Could not copy the link.':'Не удалось скопировать ссылку.',
@@ -676,8 +676,6 @@ function drawNearby(share){
   const devices=near.list.filter(entry=>entry.role!=='app')
   // Devices that allowed notifications stay in the list while their site is closed and can be called.
   const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
-  // A called device that has come online gets the offer without another click.
-  for(const entry of devices)if(entry.device&&near.called[entry.device]==='sent'&&!near.asked[entry.id]){delete near.called[entry.device];offerTo(entry)}
   // A device picked on the start screen gets the file as soon as it is chosen: an offer if its site
   // is open, a notification if it is not.
   if(near.target){
@@ -742,7 +740,7 @@ function drawPickNearby(){
 async function callDevice(known,share){
   near.called[known.device]='working';render()
   const response=await local('/push/call',{'Content-Type':'application/json','X-Device':known.device},
-    JSON.stringify({title:'Perekin',body:t('This Mac wants to send you “{file}”. Open Perekin to get it.',{file:share.name})})).catch(()=>null)
+    JSON.stringify({title:'Perekin',body:t('This Mac is sending you “{file}”. Tap to download.',{file:share.name})})).catch(()=>null)
   near.called[known.device]=response?.status===204?'sent':'failed'
   render();refresh()
 }
@@ -928,14 +926,23 @@ function tileNote(device,share){
   }
   if(asked==='asked')return ['live',t('Asking…')]
   if(asked==='declined')return ['',t('Declined')]
-  if(called==='sent')return ['live',t('Notification sent')]
+  if(called==='sent'&&share){
+    // The notification carries the file, so the download can start without the site being opened.
+    const size=Number(share.size)
+    if(share.active)return ['live',t('Sending {pct}%',{pct:size?Math.min(100,Math.floor(share.delivered/size*100)):100})]
+    if(share.delivered>=size&&share.delivered>0)return ['ok',t('Sent')]
+    return ['live',t('Notification sent')]
+  }
   if(called==='working')return ['live',t('Sending…')]
   if(called==='failed')return ['',t('Could not notify')]
   return ['',device.id?'':t('offline')]
 }
 function pickDevice(device){
   const share=state.share
-  if(!share){near.target=device;return select()}
+  // A file that is waiting for its receiver goes to the device at once. A file that was already sent
+  // to someone is finished business: the click starts with choosing a new one.
+  const waiting=share&&!Object.keys(near.asked).length&&!Object.keys(near.called).length
+  if(!waiting){near.target=device;return select()}
   if(device.id)offerTo(device);else callDevice(device,share)
 }
 function drawCompact(){
@@ -947,7 +954,8 @@ function drawCompact(){
     $('cChipNote').textContent=sizeLabel(Number(share.size))
   }
   $('cTitle').hidden=!devices.length
-  $('cTitle').textContent=t(share?'Choose who gets it':'Tap a device to send it a file')
+  const waiting=share&&!Object.keys(near.asked).length&&!Object.keys(near.called).length
+  $('cTitle').textContent=t(waiting?'Choose who gets it':'Tap a device to send it a file')
   $('cEmpty').hidden=devices.length>0
   $('cGrid').hidden=!devices.length
   if(state.site.svg)setQr($('siteQr'),state.site.svg)

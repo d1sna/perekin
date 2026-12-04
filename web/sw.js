@@ -3,17 +3,24 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 
+// A link is followed only when it points to a download page inside a private network.
+const localLink = /^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:\d{2,5}\/f\/[A-Za-z0-9_-]{20,64}\/view(\?auto)?$/
+
 self.addEventListener('push', event => {
   let message = {}
   try { message = event.data.json() } catch {}
   event.waitUntil(self.registration.showNotification(message.title || 'Perekin', {
-    body: message.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'perekin-call', renotify: true
+    body: message.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'perekin-call', renotify: true,
+    data: {url: localLink.test(message.url || '') ? message.url : ''}
   }))
 })
 
-// Tapping the notification brings the site up; once it is open, the Mac sees this device and sends its offer.
+// A notification that carries a file opens its download page, which starts the download by itself.
+// Without a file it brings the site up, and the Mac's offer follows once the site is open.
 self.addEventListener('notificationclick', event => {
   event.notification.close()
+  const url = event.notification.data && event.notification.data.url
+  if (url) return event.waitUntil(self.clients.openWindow(url))
   event.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(windows => {
     const open = windows.find(client => client.url.startsWith(self.registration.scope))
     return open ? open.focus() : self.clients.openWindow(self.registration.scope)

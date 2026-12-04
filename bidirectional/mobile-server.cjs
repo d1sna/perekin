@@ -299,7 +299,7 @@ const ui = server(async (req,res) => {
   if(req.url==='/receive/cancel') return receive.cancel(res)
   if(req.url==='/receive/reveal') return receive.reveal(res)
   if(req.url.startsWith('/incoming/')) return receive.incoming(req,res)
-  if(req.url.startsWith('/push/')) return push.handle(req,res)
+  if(req.url.startsWith('/push/')) return push.handle(req,res,current ? current.url+'/view?auto' : '')
   if(req.url.startsWith('/drop/')) return drop(req,res)
   if(req.url==='/cancel') { revoke(); return res.writeHead(204).end() }
   if(req.url!=='/share') return res.writeHead(404).end()

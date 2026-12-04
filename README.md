@@ -16,7 +16,7 @@ Open the page on the sending device. It lists the devices nearby at once: **Send
 
 After that the two devices stay connected and either side can send more files. A device that only waits for files just keeps the page open; it can also show its own QR code for the sender to scan.
 
-**Notifications.** When a Mac running the Perekin app is nearby, the start screen offers **Get notifications from the Mac**. After that the Mac can call this device while the site is closed: a notification asks to open Perekin, and once the site is open the Mac's offer arrives by itself. On an iPhone or iPad this works only after the site is added to the Home Screen.
+**Notifications.** When a Mac running the Perekin app is nearby, the start screen offers **Get notifications from the Mac**. After that the Mac can send to this device while the site is closed: the notification carries the file, and tapping it opens the Mac's download page, where the download starts by itself. On an iPhone or iPad this works only after the site is added to the Home Screen.
 
 - Files travel directly between the two browsers over WebRTC and are not stored on a server. On the same Wi-Fi network the browsers normally pick a path inside the local network; the header shows which path is in use (local network, direct over the internet, or a relay).
 - The page uses the public PeerJS service to introduce the devices to each other, so both need internet access to connect.
@@ -55,7 +55,7 @@ The script downloads the app from the latest release into Applications and opens
 
 - The app is one small window with the devices that are online, the way AirDrop shows them: every device on the same network that has the web version open. Click a device and choose a file, or drop a file on it, and the file is offered to that device; when its user agrees, it downloads straight from the Mac at the speed of the local network.
 - A file can also come first: drop it on the window or the Dock icon, or choose **Share → Perekin** in Finder, then click who gets it.
-- Devices that allowed notifications stay in the window as "offline"; clicking one sends a notification asking to open the site.
+- Devices that allowed notifications stay in the window as "offline"; clicking one opens the file dialog, and the notification is sent together with the chosen file.
 - The app itself appears in the nearby list of the web version as "Mac (Perekin)". A web page can send files to it: after **Accept** in the app they are saved to Downloads.
 - **QR code and other ways** opens the classic view: a QR code for the chosen file and a tab for receiving by link, both working without the web version.
 - Opening the app starts the server at http://127.0.0.1:43128/, quitting it stops the server; closing the window keeps it running and a click on the Dock icon brings the window back.
@@ -87,7 +87,7 @@ To find devices nearby, the local app does what the web version does: the server
 
 ### Notifications
 
-A web page can ask the app to notify it. The page then subscribes to Web Push with the Mac's own public key and hands the subscription to the app; the Mac keeps its key pair and the list of such devices in `~/Library/Application Support/Perekin/push.json`. In the app those devices stay under the QR code as "offline" with a **Call** button, which sends a notification through the browser's push service (Google, Mozilla, Apple or Microsoft). The message is encrypted for the device (RFC 8291) and signed with the Mac's key (RFC 8292); it only carries the text of the notification. A device whose subscription has expired is dropped from the list.
+A web page can ask the app to notify it. The page then subscribes to Web Push with the Mac's own public key and hands the subscription to the app; the Mac keeps its key pair and the list of such devices in `~/Library/Application Support/Perekin/push.json`. In the app those devices stay under the QR code as "offline" with a **Call** button, which sends a notification through the browser's push service (Google, Mozilla, Apple or Microsoft). The message is encrypted for the device (RFC 8291) and signed with the Mac's key (RFC 8292); it carries the text of the notification and the local link of the file being sent. A device whose subscription has expired is dropped from the list.
 
 ### Network and security
 

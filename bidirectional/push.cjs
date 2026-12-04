@@ -117,13 +117,14 @@ async function json(req) {
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
-async function handle(req,res) {
+// `link` is the download page of the file shared right now; with it a tap on the notification starts the download.
+async function handle(req,res,link) {
   if (req.url === '/push/remember') return res.writeHead(remember(await json(req)) ? 204 : 400).end()
   const device = String(req.headers['x-device'] || '')
   if (req.url === '/push/forget') { forget(device); return res.writeHead(204).end() }
   if (req.url === '/push/call') {
     const asked = await json(req)
-    return res.writeHead(await call(device,{title:tidy(asked.title,80), body:tidy(asked.body,200)})).end()
+    return res.writeHead(await call(device,{title:tidy(asked.title,80), body:tidy(asked.body,200), url:link || ''})).end()
   }
   return res.writeHead(404).end()
 }
