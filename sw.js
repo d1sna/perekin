@@ -13,7 +13,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(message.title || 'Perekin', {
     body: message.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'perekin-call', renotify: true,
     // The button and the notification itself do the same thing: start the download.
-    actions: url && message.action ? [{action: 'download', title: String(message.action).slice(0, 24)}] : [],
+    actions: message.action ? [{action: 'open', title: String(message.action).slice(0, 24)}] : [],
     data: {url}
   }))
 })
