@@ -210,7 +210,9 @@ html.app .card{box-shadow:none}
 /* The file chooser: a document picture, a title and the system blue button. The dashed frame shows up
    only while files are dragged over the window. */
 .dropzone{gap:4px;border:1.5px dashed transparent;background:none}
-.dropzone:hover:not(:disabled){background:none}
+.dropzone:hover:not(:disabled),.dropzone:active{background:none;border-color:transparent}
+.dropzone:focus-visible{outline:none}
+.dropzone:focus-visible .pick-btn{outline:2px solid var(--accent);outline-offset:2px}
 .card.dragging .dropzone{border-color:var(--accent);background:var(--accent-soft)}
 .dropzone .badge{display:none}
 .doc-art{display:block;width:72px;height:72px;margin-bottom:6px;transition:transform .2s}
