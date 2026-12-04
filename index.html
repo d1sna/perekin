@@ -233,7 +233,9 @@ h1{font-weight:700}
 /* The file chooser: a document picture, a title and the system blue button. The dashed frame shows up
    only while files are dragged over the window. */
 .dropzone{gap:4px;border:1.5px dashed transparent;background:none}
-.dropzone:hover:not(:disabled){background:none}
+.dropzone:hover:not(:disabled),.dropzone:active{background:none;border-color:transparent}
+.dropzone:focus-visible{outline:none}
+.dropzone:focus-visible .pick-btn{outline:2px solid var(--accent);outline-offset:2px}
 .card.dragging .dropzone{border-color:var(--accent);background:var(--accent-soft)}
 .dropzone .badge{display:none}
 .doc-art{display:block;width:72px;height:72px;margin-bottom:6px;transition:transform .2s}
@@ -437,7 +439,7 @@ const ru={
   'Send from the Share menu':'Отправляйте через «Поделиться»','Add Perekin to the Share menu':'Добавьте Perekin в меню «Поделиться»',
   'Install Perekin as an app and it appears in the Share menu of the system, next to the other apps.':'Установите Perekin как приложение — он появится в системном меню «Поделиться» рядом с другими приложениями.',
   'In the address bar click the Install icon, or open the browser menu and choose Install Perekin.':'Нажмите значок «Установить» в адресной строке или выберите в меню браузера «Установить Perekin».',
-  'Open the browser menu and choose Install app or Add to Home screen.':'Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».',
+  'Open the browser menu ⋮ and choose Install app. Add to Home screen only makes a shortcut, which does not appear in Share.':'Откройте меню браузера ⋮ и выберите «Установить приложение». «Добавить на главный экран» создаёт только ярлык — в «Поделиться» его не будет.',
   'Add Perekin to the Home Screen':'Добавьте Perekin на экран «Домой»','Tap Share at the bottom of Safari.':'Нажмите «Поделиться» внизу Safari.',
   'Choose Add to Home Screen.':'Выберите «На экран „Домой“».','Open Perekin from the Home Screen.':'Откройте Perekin с экрана «Домой».',
   'Then this device can get a notification when someone sends it a file.':'Тогда сюда будут приходить уведомления, когда вам отправляют файл.',
@@ -953,7 +955,7 @@ function drawIntro(step){
   $('introCopy').textContent=t(introCopied?'Command copied. Now:':'Install')
   $('introCopy').nextElementSibling.hidden=!introCopied
   $('installHint').textContent=t(!installTried||installPrompt?'Install Perekin as an app and it appears in the Share menu of the system, next to the other apps.'
-    :myKind==='phone'?'Open the browser menu and choose Install app or Add to Home screen.':'In the address bar click the Install icon, or open the browser menu and choose Install Perekin.')
+    :myKind==='phone'?'Open the browser menu ⋮ and choose Install app. Add to Home screen only makes a shortcut, which does not appear in Share.':'In the address bar click the Install icon, or open the browser menu and choose Install Perekin.')
   const labels={app:['Not now','Next'],share:['','Got it'],install:['Not now',installTried&&!installPrompt?'Done':'Install'],home:['Not now','Got it'],notify:['Not now','Turn on']}[step]
   $('introSkip').hidden=!labels[0];$('introSkip').textContent=t(labels[0]||'Not now')
   $('introNext').textContent=t(labels[1])
