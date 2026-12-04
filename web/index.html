@@ -91,6 +91,10 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 .device-note.warn{color:var(--warn)}
 .advice{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--warn);font-size:13px;text-align:center}
 .advice .btn{background:var(--card);color:var(--text)}
+.advice.info{background:var(--accent-soft);color:var(--text)}
+.advice.info .actions{justify-content:center}
+.advice.info .btn{flex:none}
+.advice.info .btn.primary{background:var(--accent);color:var(--accent-ink)}
 .advice-title{font-size:14px;font-weight:650}
 .advice ol{align-self:stretch;margin:0;padding-left:20px;display:grid;gap:4px;text-align:left}
 .advice{gap:8px}
@@ -105,6 +109,8 @@ input.device-name:focus{outline:none;border-color:var(--accent);background:var(-
 button.item{width:100%;grid-template-columns:auto 1fr auto;transition:background .15s}
 button.item:hover{background:var(--accent-soft)}
 button.item .item-icon{grid-row:auto}
+button.item .item-text{min-width:0;overflow:hidden;text-align:left}
+button.item .item-name{display:block}
 button.item .btn.small{color:var(--accent)}
 .foot{font-size:13px;color:var(--muted);text-align:center}
 .me{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted)}
@@ -122,6 +128,11 @@ button.item .btn.small{color:var(--accent)}
 </header>
 <input id="picker" type="file" multiple hidden>
 
+<div class="advice info" id="pushCard" hidden>
+  <p class="advice-title" data-t="Turn on notifications from the Mac"></p>
+  <p id="pushText"></p>
+  <div class="actions"><button type="button" class="btn small" id="skipPush" data-t="Not now"></button><button type="button" class="btn small primary" id="enablePush"></button></div>
+</div>
 <div class="item" id="stagedRow" hidden><span class="item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><div class="item-text"><p class="item-name" id="stagedName"></p><p class="item-meta" id="stagedSize"></p></div><span class="item-action"><button type="button" class="btn icon" id="clearStaged" data-t-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
 <div class="nearby" id="nearby" hidden>
     <p class="section-title" id="nearbyTitle"></p>
@@ -158,7 +169,6 @@ button.item .btn.small{color:var(--accent)}
   </button>
   <p class="hint" data-t="Waiting for a file? Keep this page open: the sender will see this device nearby."></p>
   <div class="actions"><button type="button" class="btn" id="showInvite" data-t="Show a QR code to receive"></button></div>
-  <div class="actions" id="pushRow" hidden><button type="button" class="btn" id="enablePush"></button></div>
   <p class="hint" id="pushNote" hidden></p>
 </section>
 
@@ -224,7 +234,7 @@ const ru={
   'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Отсканируйте его принимающим устройством или отправьте ссылку — файлы уйдут туда. Не закрывайте эту страницу.',
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
   'Show a QR code to receive':'Показать QR-код для приёма',
-  'Get notifications from the Mac':'Получать уведомления от Mac','Turning notifications on…':'Включаем уведомления…',
+  'Turn on notifications from the Mac':'Включите уведомления от Mac','Turn on':'Включить','Not now':'Не сейчас','The Mac will be able to call this device when it has a file for it, even while this site is closed.':'Mac сможет позвать это устройство, когда у него будет для вас файл, — даже если сайт закрыт.','Turning notifications on…':'Включаем уведомления…',
   'Notifications from the Mac are on: it can call this device even when the site is closed.':'Уведомления от Mac включены: он сможет позвать это устройство, даже когда сайт закрыт.',
   'Could not turn notifications on. Allow them for this site and try again.':'Не удалось включить уведомления. Разрешите их для этого сайта и попробуйте снова.','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
   '“{file}” ({size})':'«{file}» ({size})','{n} files ({size})':'файлы: {n} шт. ({size})','Waiting for {name} to accept the files…':'Ждём, пока {name} примет файлы…','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
@@ -582,7 +592,8 @@ setInterval(()=>{
 
 // Notifications: this device subscribes to push messages signed by one Mac's key and hands the subscription
 // to that Mac's app, which can then call the device while the site is closed.
-let pushState=''
+let pushState='',pushSkipped=false
+try{pushSkipped=sessionStorage.getItem('perekin-push-skipped')==='1'}catch{}
 try{if(localStorage.getItem('perekin-push-key')&&window.Notification?.permission==='granted')pushState='on'}catch{}
 navigator.serviceWorker?.register('sw.js').catch(()=>{})
 async function enablePush(){
@@ -948,12 +959,13 @@ function draw(){
   $('begin').hidden=!idle||staging||showInvite
   // Notifications are offered when a Mac running the app is nearby and this browser can receive them.
   const app=nearby.find(entry=>entry.role==='app'),able='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window
-  $('pushRow').hidden=!able||!app||pushState==='on'
+  $('pushCard').hidden=!idle||!able||!app||pushState==='on'||pushSkipped
   $('enablePush').disabled=pushState==='working'
-  $('enablePush').textContent=t(pushState==='working'?'Turning notifications on…':'Get notifications from the Mac')
-  $('pushNote').hidden=pushState!=='on'&&pushState!=='failed'
-  $('pushNote').textContent=pushState==='on'?t('Notifications from the Mac are on: it can call this device even when the site is closed.')
-    :pushState==='failed'?t('Could not turn notifications on. Allow them for this site and try again.'):''
+  $('enablePush').textContent=t(pushState==='working'?'Turning notifications on…':'Turn on')
+  $('pushText').textContent=t(pushState==='failed'?'Could not turn notifications on. Allow them for this site and try again.'
+    :'The Mac will be able to call this device when it has a file for it, even while this site is closed.')
+  $('pushNote').hidden=pushState!=='on'
+  $('pushNote').textContent=pushState==='on'?t('Notifications from the Mac are on: it can call this device even when the site is closed.'):''
   $('beginHint').textContent=matchMedia('(hover:none)').matches?'':t('or drop them anywhere in this window')
   $('invite').hidden=!idle||!(staging||showInvite);$('room').hidden=phase!=='connected';$('problem').hidden=phase!=='problem'
   if(phase==='waiting'&&request){
@@ -1015,6 +1027,7 @@ function render(){if(!frame)frame=requestAnimationFrame(draw)}
 
 $('pick').onclick=$('pickFirst').onclick=()=>$('picker').click()
 $('enablePush').onclick=enablePush
+$('skipPush').onclick=()=>{pushSkipped=true;try{sessionStorage.setItem('perekin-push-skipped','1')}catch{};render()}
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
 $('clearStaged').onclick=()=>{staged=[];notice='';render()}
