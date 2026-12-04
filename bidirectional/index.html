@@ -116,9 +116,9 @@ html.app button{cursor:default}
 :root{--mac-bg:var(--card);--mac-text:var(--text);--mac-muted:var(--muted);--mac-sep:var(--line);--mac-btn:var(--raised);--mac-btn-edge:var(--edge);--mac-avatar:var(--avatar);--mac-avatar-ink:#fff}
 html.compact .tabs,html.compact .panel,html.compact .foot,html.compact .languages,html.compact #network{display:none!important}
 html.compact body{background:var(--mac-bg);color:var(--mac-text);font-size:13px}
-html.compact .card{width:min(100%,380px);height:330px;min-height:0;gap:0;padding:18px 20px 0;background:var(--mac-bg);color:var(--mac-text);border-radius:12px}
+html.compact .card{width:min(100%,380px);height:520px;min-height:0;gap:0;padding:18px 20px 0;background:var(--mac-bg);color:var(--mac-text);border-radius:12px}
 html.app.compact .card{width:100%;height:100vh;min-height:0;padding:18px 20px 0;border-radius:0}
-html.compact .head{gap:12px;padding-bottom:14px;border-bottom:1px solid var(--mac-sep)}
+html.compact .head{gap:12px;min-height:62px;padding-bottom:14px;border-bottom:1px solid var(--mac-sep)}
 html.compact .head .logo{width:48px;height:48px;border-radius:12px}
 html.compact .head .logo svg{width:26px;height:26px}
 html.compact h1{font-size:15px;font-weight:700;line-height:1.3}
@@ -222,6 +222,32 @@ html.app .card{box-shadow:none}
 @media(hover:none){.pick-btn{min-height:36px;padding:6px 20px;border-radius:9px;font-size:15px}}
 .dropzone:hover:not(:disabled) .pick-btn{background:var(--accent-hover)}
 .card.dragging .pick-btn{visibility:hidden}
+/* The classic view fits the same window as the device list: smaller pictures, a scrolling panel when it
+   still does not fit, and the way back as a bar at the bottom like in the device list. */
+html.app:not(.compact) .card{height:100vh;min-height:0;padding:18px 20px 0;gap:12px}
+html.app:not(.compact) .panel{min-height:0;overflow-y:auto;scrollbar-width:none}
+html.app:not(.compact) .panel>section{justify-content:safe center}
+html.app:not(.compact) .foot{display:none}
+/* The header matches the device list, so nothing shifts when the view changes. */
+html.app:not(.compact) .head{gap:12px;min-height:62px;padding-bottom:14px}
+html.app:not(.compact) .head .logo{width:48px;height:48px;border-radius:12px}
+html.app:not(.compact) .head .logo svg{width:26px;height:26px}
+html.app:not(.compact) h1{font-size:15px}
+html.app:not(.compact) .qr{width:136px;height:136px;padding:5px}
+html.app:not(.compact) .panel>section{gap:8px}
+html.app:not(.compact) .dropzone{padding:8px}
+html.app:not(.compact) .file{padding:6px 10px}
+html.app:not(.compact) .file-icon{width:32px;height:32px}
+html.app:not(.compact) .actions .btn{min-height:28px}
+html.app:not(.compact) .panel>section>.actions{margin-top:2px}
+html.app:not(.compact) .nearby{padding-top:8px}
+html.app:not(.compact) .badge{width:48px;height:48px;margin-bottom:2px}
+html.app:not(.compact) .badge svg{width:22px;height:22px}
+html.app:not(.compact) .doc-art{width:56px;height:56px}
+html.app:not(.compact) .lead{font-size:15px}
+html.app:not(.compact) .hint{font-size:13px}
+html.app:not(.compact) #toCompact{flex:none;align-self:stretch;margin:auto -20px 0;padding:12px 20px;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400}
+html.app:not(.compact) #toCompact:hover{background:none;text-decoration:underline}
 </style></head><body>
 <main class="card">
 <header class="head">
@@ -1059,8 +1085,8 @@ function setView(wanted){
   compact=wanted
   try{localStorage.setItem('perekin-view',compact?'compact':'classic')}catch{}
   document.documentElement.classList.toggle('compact',compact)
-  // The app window follows the view: small for the device list, taller for the classic one.
-  nativeApp?.postMessage({size:compact?[380,330]:[440,770]})
+  // Both views share one window size, so switching between them does not make the window jump.
+  nativeApp?.postMessage({size:[380,520]})
   render()
 }
 function compactDevices(){
@@ -1167,7 +1193,7 @@ addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('qrBig').hidden)s
 $('cAction').onclick=()=>{if(state.share)$('cancel').click();else nativeApp?.postMessage({close:true})}
 $('cTipDone').onclick=()=>{tipSeen=true;try{localStorage.setItem('perekin-tip-share','1')}catch{};render()}
 document.documentElement.classList.toggle('compact',compact)
-nativeApp?.postMessage({size:compact?[380,330]:[440,770]})
+nativeApp?.postMessage({size:[380,520]})
 // Called by the Mac app after it shared a file dropped on its window or icon, or sent from the Share menu.
 // The file dialog of the app was closed without a choice: forget the device it was opened for.
 window.perekinPickCanceled=()=>{near.target=null}

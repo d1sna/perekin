@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     enableShareExtension()
     buildMenu()
     buildWindow()
+    showStarting()
     startServer()
   }
 
@@ -78,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let configuration = WKWebViewConfiguration()
     configuration.applicationNameForUserAgent = "PerekinApp"
     configuration.userContentController.add(self, name: "perekin")
-    page = PageView(frame: NSRect(x: 0, y: 0, width: 380, height: 330), configuration: configuration)
+    page = PageView(frame: NSRect(x: 0, y: 0, width: 380, height: 520), configuration: configuration)
     page.setValue(false, forKey: "drawsBackground")
     page.onFiles = { [weak self] urls, point in self?.share(urls[0].path, at: point) }
 
@@ -212,17 +213,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
   }
 
+  /// The server can take a while on the first launch of a new build: macOS may first ask whether Perekin
+  /// may use the local network, and the server waits for that answer. So the app waits up to a minute,
+  /// and if the server still is not up it offers to try again instead of quitting.
   private func waitForServer(attempt: Int, log: URL) {
     request("GET", "/alive") { [weak self] code in
       guard let self else { return }
       if code == 200 { self.serverIsReady(); return }
-      if attempt > 60 || self.server?.isRunning != true {
+      if attempt > 300 || self.server?.isRunning != true {
         let tail = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").suffix(2).joined(separator: "\n")
-        self.stop("The server did not start.\n\(tail)")
+        self.offerRetry("The server did not start.\n\(tail)")
         return
       }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.waitForServer(attempt: attempt + 1, log: log) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.waitForServer(attempt: attempt + 1, log: log) }
     }
+  }
+
+  private func offerRetry(_ text: String) {
+    let alert = NSAlert()
+    alert.messageText = "Perekin"
+    alert.informativeText = text
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: russian ? "Повторить" : "Try Again")
+    alert.addButton(withTitle: russian ? "Закрыть" : "Quit")
+    if alert.runModal() == .alertFirstButtonReturn {
+      server?.terminate()
+      server = nil
+      startServer()
+    } else {
+      NSApp.terminate(nil)
+    }
+  }
+
+  private var russian: Bool { Locale.preferredLanguages.first?.hasPrefix("ru") == true }
+
+  /// While the server starts, the window already shows the device list's look with the radar.
+  private func showStarting() {
+    let title = russian ? "Запускаем Perekin…" : "Starting Perekin…"
+    let hint = russian ? "Если macOS спросит про доступ к локальной сети, разрешите его." : "If macOS asks about access to the local network, allow it."
+    let html = """
+    <!doctype html><html><head><meta charset="utf-8"><style>
+    :root{color-scheme:light dark;--bg:#ececec;--text:#000000d9;--muted:#00000085;--accent:#007aff}
+    @media(prefers-color-scheme:dark){:root{--bg:#2a2a2a;--text:#ffffffe0;--muted:#ffffff8c;--accent:#0a84ff}}
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px -apple-system,system-ui,sans-serif;-webkit-user-select:none;cursor:default}
+    body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 28px;box-sizing:border-box}
+    .radar{position:relative;width:44px;height:44px;margin:0 0 18px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent)}
+    .radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:r 2.4s ease-out infinite}
+    .radar::after{animation-delay:1.2s}
+    @keyframes r{from{transform:scale(.6);opacity:.7}to{transform:scale(1.7);opacity:0}}
+    b{font-size:17px}p{margin:0;color:var(--muted)}
+    </style></head><body><span class="radar"></span><b>\(title)</b><p>\(hint)</p></body></html>
+    """
+    page.loadHTMLString(html, baseURL: nil)
+    showWindow()
   }
 
   private func serverIsReady() {
