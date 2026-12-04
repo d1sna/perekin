@@ -44,8 +44,25 @@ function validSubscription(subscription) {
 }
 const tidy = (value,limit) => String(value || '').replace(/[\x00-\x1f]/g,'').slice(0,limit)
 
+// This Mac's own number, so that other devices can recognise it across restarts.
+function self() {
+  if (!/^[a-z0-9]{16}$/.test(load().self || '')) { store.self = randomBytes(8).toString('hex'); save() }
+  return store.self
+}
+// The page gets the devices this Mac has exchanged files with; `push` tells whether a device can be notified.
 function snapshot() {
-  return {key:publicKey(), devices:load().devices.map(({device,name,kind}) => ({device,name,kind}))}
+  const {devices, known = []} = load()
+  return {key:publicKey(), self:self(), devices:known.map(({device,name,kind}) =>
+    ({device, name, kind, push:devices.some(entry => entry.device === device)}))}
+}
+// A device enters the list of known ones only after a real exchange with it.
+function used(entry) {
+  if (!entry || !/^[a-z0-9]{16}$/.test(entry.device || '') || entry.device === self()) return false
+  const known = (load().known || []).filter(item => item.device !== entry.device)
+  known.unshift({device:entry.device, name:tidy(entry.name,40), kind:entry.kind === 'phone' ? 'phone' : 'computer'})
+  store.known = known.slice(0,30)
+  save()
+  return true
 }
 function remember(entry) {
   if (!entry || !/^[a-z0-9]{16}$/.test(entry.device || '') || !validSubscription(entry.subscription)) return false
@@ -56,10 +73,16 @@ function remember(entry) {
   save()
   return true
 }
-function forget(device) {
+function unsubscribe(device) {
   const before = load().devices.length
   store.devices = store.devices.filter(known => known.device !== device)
   if (store.devices.length !== before) save()
+}
+function forget(device) {
+  const before = load().devices.length + (store.known || []).length
+  store.devices = store.devices.filter(known => known.device !== device)
+  store.known = (store.known || []).filter(known => known.device !== device)
+  if (store.devices.length + store.known.length !== before) save()
 }
 
 // RFC 8291: the message key comes from a fresh key pair of ours and the device's key and secret.
@@ -102,11 +125,13 @@ async function call(device, message) {
       headers:{Authorization:authorization(entry.subscription.endpoint), 'Content-Encoding':'aes128gcm',
         'Content-Type':'application/octet-stream', TTL:'900', Urgency:'high'},
       body:encrypt(entry.subscription,JSON.stringify(message))})
-    if (response.status === 404 || response.status === 410) { forget(device); return 410 }
+    // The subscription is gone; the device itself stays known and is simply waited for from now on.
+    if (response.status === 404 || response.status === 410) { unsubscribe(device); return 410 }
     return response.ok ? 204 : 502
   } catch { return 502 }
 }
 
+const lastCall = new Map()
 async function json(req) {
   const chunks = []
   let size = 0
@@ -122,8 +147,14 @@ async function handle(req,res,link) {
   if (req.url === '/push/remember') return res.writeHead(remember(await json(req)) ? 204 : 400).end()
   const device = String(req.headers['x-device'] || '')
   if (req.url === '/push/forget') { forget(device); return res.writeHead(204).end() }
+  if (req.url === '/push/used') return res.writeHead(used(await json(req)) ? 204 : 400).end()
   if (req.url === '/push/call') {
     const asked = await json(req)
+    // A notification passed on for another device carries no link: the file is not on this Mac.
+    if (asked.relay) link = ''
+    // One device is not notified more often than every few seconds, whoever asks.
+    if (Date.now() - (lastCall.get(device) || 0) < 4000) return res.writeHead(429).end()
+    lastCall.set(device, Date.now())
     return res.writeHead(await call(device,{title:tidy(asked.title,80), body:tidy(asked.body,200), action:tidy(asked.action,24), url:link || ''})).end()
   }
   return res.writeHead(404).end()

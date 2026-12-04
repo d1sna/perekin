@@ -111,6 +111,9 @@ button.item:hover{background:var(--accent-soft)}
 button.item .item-icon{grid-row:auto}
 button.item .item-text{min-width:0;overflow:hidden;text-align:left}
 button.item .item-name{display:block}
+button.item .item-meta{display:block}
+button.item.away .item-icon{color:var(--muted)}
+button.item.away .item-name{color:var(--muted)}
 button.item .btn.small{color:var(--accent)}
 .linkish{align-self:center;padding:6px 10px;font-size:13px;font-weight:600;color:var(--accent);border-radius:8px}
 .linkish:hover{background:var(--accent-soft)}
@@ -135,7 +138,7 @@ button.item .btn.small{color:var(--accent)}
 <input id="picker" type="file" multiple hidden>
 
 <div class="advice info" id="pushCard" hidden>
-  <p class="advice-title" data-t="Turn on notifications from the Mac"></p>
+  <p class="advice-title" data-t="Turn on notifications"></p>
   <p id="pushText"></p>
   <div class="actions"><button type="button" class="btn small" id="skipPush" data-t="Not now"></button><button type="button" class="btn small primary" id="enablePush"></button></div>
 </div>
@@ -247,8 +250,10 @@ const ru={
   '{n} files':'Файлов: {n}','Waiting for a file? Keep this page open: the sender will see this device nearby.':'Ждёте файл? Оставьте страницу открытой — отправитель увидит это устройство рядом.',
   'Show a QR code to receive':'Показать QR-код для приёма','Perekin app for Mac':'Приложение Perekin для Mac','Copy the command':'Скопировать команду','Copied':'Скопировано',
   'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices. To install it, paste this line into Terminal:':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и умеет звать другие устройства уведомлением. Чтобы установить, вставьте эту строку в Терминал:',
-  'Turn on notifications from the Mac':'Включите уведомления от Mac','Turn on':'Включить','Not now':'Не сейчас','The Mac will be able to call this device when it has a file for it, even while this site is closed.':'Mac сможет позвать это устройство, когда у него будет для вас файл, — даже если сайт закрыт.','Turning notifications on…':'Включаем уведомления…',
-  'Notifications from the Mac are on: it can call this device even when the site is closed.':'Уведомления от Mac включены: он сможет позвать это устройство, даже когда сайт закрыт.',
+  'Turn on notifications':'Включите уведомления','offline':'не в сети','waiting':'ждём…',
+  'Waiting for {name}. A notification has been sent; the files will go as soon as the device opens Perekin.':'Ждём {name}. Уведомление отправлено; файлы уйдут, как только устройство откроет Perekin.',
+  'Waiting for {name}. The files will go as soon as the device opens Perekin.':'Ждём {name}. Файлы уйдут, как только устройство откроет Perekin.','Turn on':'Включить','Not now':'Не сейчас','Other devices will be able to call this one when they have a file for it, even while this site is closed. The Perekin app on a Mac in your network delivers these notifications.':'Другие устройства смогут позвать это, когда у них будет для вас файл, — даже если сайт закрыт. Доставляет такие уведомления приложение Perekin на Mac в вашей сети.','Turning notifications on…':'Включаем уведомления…',
+  'Notifications are on: this device can be called even when the site is closed.':'Уведомления включены: это устройство можно позвать, даже когда сайт закрыт.',
   'Could not turn notifications on. Allow them for this site and try again.':'Не удалось включить уведомления. Разрешите их для этого сайта и попробуйте снова.','Back':'Назад','{name} wants to send you {what}':'{name} хочет передать вам {what}',
   '“{file}” ({size})':'«{file}» ({size})','{n} files ({size})':'файлы: {n} шт. ({size})','Waiting for {name} to accept the files…':'Ждём, пока {name} примет файлы…','Open Perekin on another device in this network and it will appear here.':'Откройте Perekin на другом устройстве в этой сети — оно появится здесь.',
   'Waiting for {name} to accept…':'Ждём, пока {name} примет запрос…','{name} wants to connect':'{name} хочет подключиться',
@@ -307,7 +312,9 @@ let initiated=false,live=false,target=null,request=null,trusted='',notice=''
 // Nearby devices: pages on the same network meet in a lobby named after the network's public address.
 let lobbyId='',lobbyPeer=null,hub=null,nearby=[],offer=null
 // Files are chosen first and wait here until there is a device to send them to.
-let staged=[],showInvite=false,chosenDevice=null
+let staged=[],showInvite=false,chosenDevice=null,peerDevice=''
+// pending: a known device that is away and gets the chosen files as soon as it shows up.
+let pending=null
 const members=new Map()
 
 function randomId(){
@@ -334,7 +341,7 @@ async function initName(){
   try{saved=localStorage.getItem(nameKey)||''}catch{}
   myName=(saved||await detectName()).slice(0,40)
   for(const input of document.querySelectorAll('.name-input'))input.value=myName
-  tell(conn,{t:'hello',name:myName,kind:myKind})
+  tell(conn,{t:'hello',name:myName,kind:myKind,device:myDevice})
   if(peer?.open)announce()
 }
 const inviteToken=randomId().slice(0,12)
@@ -382,11 +389,13 @@ function start(){
 // Opens a connection to another page: the one from the invite link or a device picked from the nearby list.
 function connectTo(device){
   target=device;initiated=true;live=false;notice=''
-  peerName=tidy(device.name);peerKind=device.kind==='phone'?'phone':'computer'
+  peerName=tidy(device.name);peerKind=device.kind==='phone'?'phone':'computer';peerDevice=device.device||''
   phase='connecting';render()
   const files=staged.length?{count:staged.length,name:staged[0].name,size:staged.reduce((sum,file)=>sum+file.size,0)}:null
-  const connection=peer.connect(device.id,{reliable:true,serialization:'raw',metadata:{token:device.token||'',name:myName,kind:myKind,files}})
+  const connection=peer.connect(device.id,{reliable:true,serialization:'raw',metadata:{token:device.token||'',name:myName,kind:myKind,device:myDevice,files}})
   attach(connection)
+  // The receiving device is notified as well, in case its site sits in a background tab.
+  if(!device.token&&files&&device.role!=='app')notifyThrough(device)
   // A person has to accept a request from a nearby device, so it gets more time than an invite link.
   setTimeout(()=>{if(phase==='connecting'&&conn===connection)abandon('The other device did not answer.')},device.token?20000:60000)
 }
@@ -420,7 +429,7 @@ function attach(connection){
     // The side that opened the connection waits for the other side's welcome.
     if(conn!==connection||initiated)return
     const asked=connection.metadata||{}
-    peerName=tidy(asked.name);peerKind=asked.kind==='phone'?'phone':'computer'
+    peerName=tidy(asked.name);peerKind=asked.kind==='phone'?'phone':'computer';peerDevice=/^[a-z0-9]{16}$/.test(asked.device||'')?asked.device:''
     // An invite link proves the person showed this page's code; anyone else has to be let in by hand.
     if(asked.token===inviteToken||trusted===connection.peer)return accept(connection)
     const files=asked.files&&Number(asked.files.count)>0?{count:Math.floor(Number(asked.files.count)),name:tidy(asked.files.name),size:Math.max(0,Number(asked.files.size)||0)}:null
@@ -453,7 +462,7 @@ function offered(connection){
   const asked=connection.metadata||{},url=String(asked.url||'')
   // Only links into the local network are shown; a busy page turns the offer away.
   if(!localLink.test(url)||offer||request||phase!=='waiting')return connection.on('open',()=>connection.close())
-  offer={connection,url,name:tidy(asked.name),file:tidy(asked.file?.name).slice(0,40)||'file',size:Math.max(0,Number(asked.file?.size)||0)}
+  offer={connection,url,device:asked.device,name:tidy(asked.name),file:tidy(asked.file?.name).slice(0,40)||'file',size:Math.max(0,Number(asked.file?.size)||0)}
   const gone=()=>{if(offer?.connection===connection){offer=null;render()}}
   connection.on('close',gone);connection.on('error',gone)
   render()
@@ -461,6 +470,7 @@ function offered(connection){
 function answerOffer(answer){
   const current=offer
   if(!current)return
+  if(answer==='accepted')rememberDevice(current.device,current.name,'computer')
   offer=null
   if(current.connection.open)current.connection.send({t:answer})
   setTimeout(()=>current.connection.close(),500)
@@ -485,10 +495,10 @@ function flushStaged(){
   add(files)
 }
 function established(connection){
-  phase='connected';route='';showInvite=false;render()
+  phase='connected';route='';showInvite=false;pending=null;rememberPeer();render()
   // The parallel connections take a moment to open; sending waits for them, but not for long.
   setTimeout(flushStaged,2500)
-  tell(connection,{t:'hello',name:myName,kind:myKind})
+  tell(connection,{t:'hello',name:myName,kind:myKind,device:myDevice})
   for(const delay of [500,3000,10000])setTimeout(()=>detectRoute(connection),delay)
   if(initiated)for(let lane=0;lane<LANES;lane++)addLane(peer.connect(connection.peer,{reliable:true,serialization:'raw',metadata:{lane}}),connection)
 }
@@ -523,6 +533,16 @@ function deviceNumber(){
   }catch{return randomId().slice(0,16)}
 }
 const myDevice=deviceNumber()
+// Devices this browser has exchanged files with. They stay in the list as offline when they are away;
+// a device that was only seen nearby is not remembered.
+let known=[]
+try{known=JSON.parse(localStorage.getItem('perekin-known')||'[]').filter(entry=>entry&&/^[a-z0-9]{16}$/.test(entry.device||'')).slice(0,20)}catch{}
+function rememberDevice(device,name,kind){
+  if(!/^[a-z0-9]{16}$/.test(device||'')||device===myDevice)return
+  known=[{device,name:tidy(name),kind:kind==='phone'?'phone':'computer'},...known.filter(entry=>entry.device!==device)].slice(0,20)
+  try{localStorage.setItem('perekin-known',JSON.stringify(known))}catch{}
+}
+const rememberPeer=()=>{if(live&&peerDevice)rememberDevice(peerDevice,peerName,peerKind)}
 const me=()=>({id:peer.id,name:myName,kind:myKind,tab:myTab,device:myDevice})
 function listed(entry){
   return entry&&/^[a-z0-9]{20}$/.test(entry.id)?{id:entry.id,name:tidy(entry.name),kind:entry.kind==='phone'?'phone':'computer',role:entry.id.startsWith('perekinapp')?'app':'',tab:/^[a-z0-9]{16}$/.test(entry.tab||'')?entry.tab:'',device:/^[a-z0-9]{16}$/.test(entry.device||'')?entry.device:''}:null
@@ -567,7 +587,7 @@ async function enterLobby(){
       link.on('data',list=>{
         // The hub is closing: look for a new one right away instead of waiting for silence.
         if(list?.closing)return lobbyLost(link)
-        heard=Date.now();nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab).slice(0,24);render()
+        heard=Date.now();nearby=(Array.isArray(list)?list:[]).map(listed).filter(entry=>entry&&entry.id!==peer.id&&entry.tab!==myTab).slice(0,24);meetPending();render()
       })
       link.on('close',()=>lobbyLost(link));link.on('error',()=>lobbyLost(link))
       setTimeout(()=>{if(hub===link&&!link.open){link.close();lobbyLost(link)}},15000)
@@ -594,7 +614,7 @@ function announce(){
   if(lobbyPeer?.open){
     const all=[me(),...[...members.values()].map(({seen,...entry})=>entry)]
     for(const member of members.keys())if(member.open)member.send(all)
-    nearby=all.filter(entry=>entry.id!==peer.id);render()
+    nearby=all.filter(entry=>entry.id!==peer.id);meetPending();render()
   }else if(hub?.open)hub.send(me())
 }
 // The heartbeat: members report to the hub, the hub drops the silent ones and answers everyone with the list,
@@ -645,6 +665,31 @@ async function enablePush(){
   }catch{pushState='failed'}
   link?.close()
   render()
+}
+
+// A page cannot send notifications itself. When a Mac running the app is on the network, the page asks
+// it to notify the device the files are meant for; without one the device is simply waited for.
+function notifyThrough(device){
+  const app=nearby.find(entry=>entry.role==='app')
+  if(!app||!device?.device||!staged.length)return
+  const link=peer.connect(app.id,{serialization:'json',metadata:{kind:'notify'}})
+  link.on('open',()=>link.send({t:'notify',device:device.device,from:myName,file:staged[0].name,count:staged.length,size:staged.reduce((sum,file)=>sum+file.size,0)}))
+  link.on('data',message=>{
+    if(pending&&pending.device===device.device&&message?.t==='notified'){pending.notified=true;render()}
+    link.close()
+  })
+  setTimeout(()=>link.close(),15000)
+}
+// The chosen files are kept for a known device that is away and go to it once it opens the site.
+function waitFor(device){
+  pending={device:device.device,name:device.name,notified:false}
+  notice='';render()
+  notifyThrough(device)
+}
+function meetPending(){
+  if(!pending||phase!=='waiting'||conn||!staged.length)return
+  const arrived=nearby.find(entry=>entry.device===pending.device)
+  if(arrived){pending=null;connectTo(arrived)}
 }
 
 // Tells whether the browsers found a path inside the local network, across the internet or via a relay.
@@ -858,7 +903,12 @@ function receive(data){
   }
   if(!live)return
   if(message.t==='reconnect')return reconnect()
-  if(message.t==='hello'){peerName=tidy(message.name);peerKind=message.kind==='phone'?'phone':'computer';return render()}
+  if(message.t==='hello'){
+    peerName=tidy(message.name);peerKind=message.kind==='phone'?'phone':'computer'
+    if(/^[a-z0-9]{16}$/.test(message.device||''))peerDevice=message.device
+    rememberPeer()
+    return render()
+  }
   if(message.t==='meta'){
     const item={id:String(message.id).replace(/[^a-z0-9]/g,'').slice(0,40),seq:Number(message.seq)>>>0,out:false,
       name:String(message.name||'file').replace(/[\/\\\x00-\x1f]/g,'_').slice(0,200),
@@ -984,9 +1034,9 @@ function draw(){
   $('enablePush').disabled=pushState==='working'
   $('enablePush').textContent=t(pushState==='working'?'Turning notifications on…':'Turn on')
   $('pushText').textContent=t(pushState==='failed'?'Could not turn notifications on. Allow them for this site and try again.'
-    :'The Mac will be able to call this device when it has a file for it, even while this site is closed.')
+    :'Other devices will be able to call this one when they have a file for it, even while this site is closed. The Perekin app on a Mac in your network delivers these notifications.')
   $('pushNote').hidden=pushState!=='on'
-  $('pushNote').textContent=pushState==='on'?t('Notifications from the Mac are on: it can call this device even when the site is closed.'):''
+  $('pushNote').textContent=pushState==='on'?t('Notifications are on: this device can be called even when the site is closed.'):''
   // The Mac app is offered on Macs; the command installs it from this site's address.
   $('macApp').hidden=myKind!=='computer'||!/Mac/.test(navigator.userAgent)
   $('macInstall').hidden=$('macApp').hidden||!installShown
@@ -1009,20 +1059,28 @@ function draw(){
     $('inviteTitle').textContent=t(staging?'Or scan the code':'Open this page on the other device')
     $('inviteHint').textContent=t(staging?'Scan it with the receiving device or send it the link, and the files will go there. Keep this page open.':'Scan the code with its camera or send it the link. Keep this page open.')
     $('hideInvite').hidden=staging
-    $('inviteNotice').hidden=!notice;$('inviteNotice').textContent=notice?t(notice):''
-    const devices=nearby
+    const waitingNote=pending?t(pending.notified?'Waiting for {name}. A notification has been sent; the files will go as soon as the device opens Perekin.'
+      :'Waiting for {name}. The files will go as soon as the device opens Perekin.',{name:pending.name||t('Device')}):''
+    $('inviteNotice').hidden=!notice&&!waitingNote;$('inviteNotice').textContent=waitingNote||(notice?t(notice):'')
+    // Known devices that are away stay in the list, marked as offline.
+    const devices=[...nearby,...known.filter(entry=>!nearby.some(online=>online.device===entry.device)).map(entry=>({...entry,away:true}))]
     $('nearbyEmpty').hidden=devices.length>0
-    const signature=lang+staging+JSON.stringify(devices)
+    const signature=lang+staging+JSON.stringify(devices)+(pending?.device||'')
     if($('nearbyList').dataset.signature!==signature){
       $('nearbyList').dataset.signature=signature;$('nearbyList').textContent=''
       for(const device of devices){
         const row=document.createElement('li'),button=document.createElement('button')
-        button.type='button';button.className='item'
-        button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span></span><span class="btn small"></span>'
+        button.type='button';button.className='item'+(device.away?' away':'')
+        button.innerHTML='<span class="item-icon">'+icons[device.kind]+'</span><span class="item-text"><span class="item-name"></span><span class="item-meta"></span></span><span class="btn small"></span>'
         button.querySelector('.item-name').textContent=device.name||t('Device')
+        button.querySelector('.item-meta').textContent=device.away?t(pending?.device===device.device?'waiting':'offline'):''
+        button.querySelector('.item-meta').hidden=!device.away
         button.querySelector('.btn').textContent=t(staging?'Send':'Send a file')
         // With files already chosen they go to the device; otherwise the file dialog opens first.
-        button.onclick=()=>{if(staged.length)return connectTo(device);chosenDevice=device;$('picker').click()}
+        button.onclick=()=>{
+          if(!staged.length){chosenDevice=device;return $('picker').click()}
+          if(device.away)waitFor(device);else connectTo(device)
+        }
         row.append(button);$('nearbyList').append(row)
       }
     }
@@ -1063,13 +1121,13 @@ $('copyInstall').onclick=async()=>{
 $('skipPush').onclick=()=>{pushSkipped=true;try{sessionStorage.setItem('perekin-push-skipped','1')}catch{};render()}
 $('showInvite').onclick=()=>{showInvite=true;notice='';render()}
 $('hideInvite').onclick=()=>{showInvite=false;render()}
-$('clearStaged').onclick=()=>{staged=[];notice='';render()}
+$('clearStaged').onclick=()=>{staged=[];pending=null;notice='';render()}
 $('picker').onchange=()=>{
   const device=chosenDevice
   chosenDevice=null
   add($('picker').files);$('picker').value=''
   // Files picked for a device from the nearby list go straight to it.
-  if(device&&staged.length&&phase==='waiting'&&!conn)connectTo(device)
+  if(device&&staged.length&&phase==='waiting'&&!conn){if(device.away)waitFor(device);else connectTo(device)}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(inviteUrl);copied=true;render();setTimeout(()=>{copied=false;render()},2000)}catch{}
