@@ -425,6 +425,8 @@ const qrSrc=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 function setQr(img,svg){if(img.dataset.svg!==svg){img.dataset.svg=svg;img.src=qrSrc(svg)}}
 function setBar(bar,pct){bar.firstElementChild.style.width=pct+'%'}
 
+// A device online under the same name and kind as a known one is that device, even with a new number.
+const sameDevice=(a,b)=>(!!a.device&&a.device===b.device)||(!!a.name&&a.name===b.name&&a.kind===b.kind)
 const state={host:'',lobby:'',site:{url:'',svg:''},push:{key:'',self:'',devices:[]},share:null,receive:{phase:'off'}}
 const copied={}
 const neutral=new Set(['Sharing stopped.','Preparation canceled.'])
@@ -830,7 +832,7 @@ function drawNearby(share){
   if(near.askedFor!==share.url){near.askedFor=share.url;near.asked={};near.called={}}
   const devices=near.list.filter(entry=>entry.role!=='app')
   // Devices that allowed notifications stay in the list while their site is closed and can be called.
-  const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
+  const away=state.push.devices.filter(known=>!devices.some(entry=>sameDevice(entry,known)))
   // A called device may open the site instead of the download (an older notification handler does that):
   // if it shows up online and nothing has been downloaded yet, it gets the usual offer.
   for(const entry of devices)if(entry.device&&['sent','waiting'].includes(near.called[entry.device])&&!near.asked[entry.id]&&!share.active&&!(share.delivered>0)){
@@ -880,7 +882,7 @@ function drawNearby(share){
 // The start screen lists the same devices: picking one opens the file dialog and the chosen file goes to it.
 function drawPickNearby(){
   const devices=near.list.filter(entry=>entry.role!=='app')
-  const away=state.push.devices.filter(known=>!devices.some(entry=>entry.device===known.device))
+  const away=state.push.devices.filter(known=>!devices.some(entry=>sameDevice(entry,known)))
   $('nearPick').hidden=!devices.length&&!away.length
   const signature=lang+JSON.stringify(devices)+JSON.stringify(away)
   if($('nearPickList').dataset.signature===signature)return
@@ -1091,7 +1093,7 @@ function setView(wanted){
 }
 function compactDevices(){
   const online=near.list.filter(entry=>entry.role!=='app')
-  return [...online,...state.push.devices.filter(known=>!online.some(entry=>entry.device===known.device))]
+  return [...online,...state.push.devices.filter(known=>!online.some(entry=>sameDevice(entry,known)))]
 }
 function tileNote(device,share){
   const asked=device.id?near.asked[device.id]:'',called=near.called[device.device]

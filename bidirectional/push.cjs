@@ -55,19 +55,24 @@ function snapshot() {
   return {key:publicKey(), self:self(), devices:known.map(({device,name,kind}) =>
     ({device, name, kind, push:devices.some(entry => entry.device === device)}))}
 }
+// A browser that clears its storage comes back with a new number, so a device with the same name and kind
+// replaces the older entry instead of piling up next to it.
+const sameDevice = (a, b) => a.device === b.device || (!!a.name && a.name === b.name && a.kind === b.kind)
 // A device enters the list of known ones only after a real exchange with it.
 function used(entry) {
   if (!entry || !/^[a-z0-9]{16}$/.test(entry.device || '') || entry.device === self()) return false
-  const known = (load().known || []).filter(item => item.device !== entry.device)
-  known.unshift({device:entry.device, name:tidy(entry.name,40), kind:entry.kind === 'phone' ? 'phone' : 'computer'})
+  const fresh = {device:entry.device, name:tidy(entry.name,40), kind:entry.kind === 'phone' ? 'phone' : 'computer'}
+  const known = (load().known || []).filter(item => !sameDevice(item, fresh))
+  known.unshift(fresh)
   store.known = known.slice(0,30)
   save()
   return true
 }
 function remember(entry) {
   if (!entry || !/^[a-z0-9]{16}$/.test(entry.device || '') || !validSubscription(entry.subscription)) return false
-  const devices = load().devices.filter(known => known.device !== entry.device)
-  devices.unshift({device:entry.device, name:tidy(entry.name,40), kind:entry.kind === 'phone' ? 'phone' : 'computer',
+  const fresh = {device:entry.device, name:tidy(entry.name,40), kind:entry.kind === 'phone' ? 'phone' : 'computer'}
+  const devices = load().devices.filter(known => !sameDevice(known, fresh))
+  devices.unshift({...fresh,
     subscription:{endpoint:entry.subscription.endpoint, keys:{p256dh:entry.subscription.keys.p256dh, auth:entry.subscription.keys.auth}}})
   store.devices = devices.slice(0,20)
   save()

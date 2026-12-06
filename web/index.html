@@ -202,12 +202,21 @@ h1{font-weight:700}
 .notice{border-radius:8px;font-size:13px}
 .advice{border-radius:10px}
 .bar{background:var(--soft)}
+/* The page is never wider than the screen: the card and everything in it may shrink, and wide content
+   such as the row of devices scrolls inside instead of pushing the page sideways. */
+body{grid-template-columns:minmax(0,1fr)}
+.card{min-width:0;max-width:100%}
+.card>*,.view>*{min-width:0;max-width:100%}
+.actions{flex-wrap:wrap}
+.me span{flex:none;white-space:nowrap}
+.me input{min-width:0}
+.actions .btn{flex:1 1 auto}
 /* Phones get the same look with fingertip-sized controls. */
 @media(hover:none){.btn{min-height:44px;border-radius:10px;font-size:15px}.btn.small{min-height:34px;font-size:13px}.tabs button{height:36px}}
 /* Devices nearby as round tiles, like in the AirDrop sheet; the whole tile is the button. */
 #nearby .section-title{text-align:center}
 /* A fixed height for the scanner and the tiles alike; more devices than fit scroll sideways, as in AirDrop. */
-.nearby-box{align-self:stretch;height:140px;display:flex;align-items:center;justify-content:center}
+.nearby-box{min-width:0;max-width:100%;align-self:stretch;height:140px;display:flex;align-items:center;justify-content:center}
 .nearby-box .scan{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
 .scan .radar{position:relative;width:36px;height:36px;margin:12px 0 16px;border-radius:50%;background:var(--accent-soft)}
 .scan .radar::before,.scan .radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:radar 2.4s ease-out infinite}
@@ -215,7 +224,7 @@ h1{font-weight:700}
 @keyframes radar{from{transform:scale(.6);opacity:.7}to{transform:scale(1.8);opacity:0}}
 .scan-title{font-size:14px;font-weight:700}
 .scan .hint{font-size:12px}
-#nearbyList{max-width:100%;display:flex;flex-wrap:nowrap;justify-content:safe center;gap:4px 8px;overflow-x:auto;scrollbar-width:none}
+#nearbyList{min-width:0;max-width:100%;display:flex;flex-wrap:nowrap;justify-content:safe center;gap:4px 8px;overflow-x:auto;scrollbar-width:none}
 #nearbyList:empty{display:none}
 #nearbyList li{flex:none}
 #nearbyList button.item{width:96px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;border-radius:10px;background:none;text-align:center}
@@ -430,7 +439,7 @@ const ru={
   'Could not connect':'Не удалось подключиться','Check the internet connection on both devices and try again.':'Проверьте интернет на обоих устройствах и попробуйте снова.',
   'This browser is not supported':'Этот браузер не поддерживается','Open the page in a current version of Chrome, Safari or Firefox.':'Откройте страницу в актуальной версии Chrome, Safari или Firefox.',
   'Queued':'В очереди','/s':'/с','{n} s':'{n} с','{n} min':'{n} мин','{h} h {n} min':'{h} ч {n} мин','{time} left':'осталось {time}','Sending · {pct}%':'Отправка · {pct} %','Receiving · {pct}%':'Получение · {pct} %',
-  'Waiting for confirmation':'Ждём подтверждения','Sent':'Отправлен','Received':'Получен','Failed':'Не удалось передать','Canceled':'Отменён',
+  'Waiting for confirmation':'Ждём подтверждения','Sent':'Отправлен','Received':'Получен','Received and saved':'Получен и сохранён','Failed':'Не удалось передать','Canceled':'Отменён',
   'Press ⌘ Space, type Terminal and press Enter.':'Нажмите ⌘ + пробел, введите «Терминал» и нажмите Enter.','Paste the command with ⌘V.':'Вставьте команду: ⌘V.',
   'Press Enter. Perekin installs and opens by itself.':'Нажмите Enter — Perekin установится и откроется сам.','Command copied. Now:':'Команда скопирована. Теперь:',
   'The app sends at the full speed of the network, adds Perekin to the Share menu and can notify other devices.':'Приложение передаёт на полной скорости сети, добавляет Perekin в меню «Поделиться» и присылает уведомления о файлах на другие устройства.',
@@ -722,10 +731,15 @@ const myDevice=deviceNumber()
 // Devices this browser has exchanged files with. They stay in the list as offline when they are away;
 // a device that was only seen nearby is not remembered.
 let known=[]
-try{known=JSON.parse(localStorage.getItem('perekin-known')||'[]').filter(entry=>entry&&/^[a-z0-9]{16}$/.test(entry.device||'')).slice(0,20)}catch{}
+// A browser that clears its storage (private mode, in-app browsers, Safari) comes back with a new number,
+// so a device is recognised by its name and kind as well: the newest entry replaces older ones.
+const sameDevice=(a,b)=>a.device===b.device||(!!a.name&&a.name===b.name&&a.kind===b.kind)
+function withoutRepeats(list){return list.filter((entry,index)=>list.findIndex(other=>sameDevice(other,entry))===index)}
+try{known=withoutRepeats(JSON.parse(localStorage.getItem('perekin-known')||'[]').filter(entry=>entry&&/^[a-z0-9]{16}$/.test(entry.device||''))).slice(0,20)}catch{}
 function rememberDevice(device,name,kind){
   if(!/^[a-z0-9]{16}$/.test(device||'')||device===myDevice)return
-  known=[{device,name:tidy(name),kind:kind==='phone'?'phone':'computer'},...known.filter(entry=>entry.device!==device)].slice(0,20)
+  const entry={device,name:tidy(name),kind:kind==='phone'?'phone':'computer'}
+  known=[entry,...known.filter(other=>!sameDevice(other,entry))].slice(0,20)
   try{localStorage.setItem('perekin-known',JSON.stringify(known))}catch{}
 }
 const rememberPeer=()=>{if(live&&peerDevice)rememberDevice(peerDevice,peerName,peerKind)}
@@ -1203,7 +1217,8 @@ function finish(item,connection){
     else file=new Blob(item.parts.sort((a,b)=>a.start-b.start).map(part=>part.blob),{type:item.mime||'application/octet-stream'})
     item.parts=item.runs=null
     if(file.size!==item.size)throw Error('size')
-    item.status='done';item.url=URL.createObjectURL(file);inbound.delete(item.seq)
+    // A file kept in private storage has no type; the copy for Open gets the one the sender gave.
+    item.status='done';item.url=URL.createObjectURL(item.mime?new File([file],item.name,{type:item.mime}):file);inbound.delete(item.seq)
     track('transfer-done',{direction:'received',size:sizeBucket(item.size),route})
     tell(connection,{t:'done',id:item.id})
     // Works where the browser allows downloads without a tap; the Save button covers the rest.
@@ -1320,7 +1335,7 @@ function speed(item){
 function statusText(item){
   const pct=item.size?Math.min(100,Math.floor(item.done/item.size*100)):100
   return {queued:t('Queued'),active:t(item.out?'Sending · {pct}%':'Receiving · {pct}%',{pct})+(item.status==='active'?speed(item):''),sent:t('Waiting for confirmation'),
-    done:t(item.out?'Sent':'Received'),failed:t('Failed'),canceled:t('Canceled')}[item.status]
+    done:t(item.out?'Sent':isIOS?'Received':'Received and saved'),failed:t('Failed'),canceled:t('Canceled')}[item.status]
 }
 function drawList(){
   const list=$('list')
@@ -1339,12 +1354,18 @@ function drawList(){
     const running=['queued','active','sent'].includes(item.status)
     row.querySelector('.bar').hidden=item.status!=='active'
     row.querySelector('.bar i').style.width=(item.size?item.done/item.size*100:100)+'%'
-    const action=row.querySelector('.item-action'),kind=running?'cancel':item.url?'save':''
+    // A received file is saved by itself, so it gets Open where the browser can show it. On an iPhone or
+    // iPad Safari does not save it unasked, so Save stays there.
+    const kind=running?'cancel':!item.url?'':isIOS?'save':viewable(item.mime)?'open':''
+    const action=row.querySelector('.item-action')
     if(action.dataset.kind!==kind+lang){
       action.dataset.kind=kind+lang;action.textContent=''
       if(kind==='cancel'){
         const button=document.createElement('button');button.type='button';button.className='btn icon'
         button.setAttribute('aria-label',t('Cancel'));button.innerHTML=icons.close;button.onclick=()=>cancel(item);action.append(button)
+      }else if(kind==='open'){
+        const anchor=document.createElement('a');anchor.className='btn small';anchor.href=item.url;anchor.target='_blank';anchor.rel='noopener'
+        anchor.textContent=t('Open');action.append(anchor)
       }else if(kind==='save'){
         const anchor=document.createElement('a');anchor.className='btn small';anchor.href=item.url;anchor.download=item.name
         anchor.textContent=t('Save');action.append(anchor)
@@ -1352,6 +1373,7 @@ function drawList(){
     }
   }
 }
+const viewable=mime=>/^(image|video|audio|text)\//.test(mime||'')||mime==='application/pdf'
 function draw(){
   frame=0
   document.documentElement.lang=lang
@@ -1430,7 +1452,7 @@ function draw(){
       :'Waiting for {name}. The files will go as soon as the device opens Perekin.',{name:pending.name||t('Device')}):''
     $('inviteNotice').hidden=!notice&&!waitingNote;$('inviteNotice').textContent=waitingNote||(notice?t(notice):'')
     // Known devices that are away stay in the list, marked as offline.
-    const devices=[...nearby,...known.filter(entry=>!nearby.some(online=>online.device===entry.device)).map(entry=>({...entry,away:true}))]
+    const devices=[...nearby,...known.filter(entry=>!nearby.some(online=>sameDevice(online,entry))).map(entry=>({...entry,away:true}))]
     $('nearbyEmpty').hidden=devices.length>0
     const signature=lang+staging+JSON.stringify(devices)+(pending?.device||'')
     if($('nearbyList').dataset.signature!==signature){
