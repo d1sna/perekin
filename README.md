@@ -20,6 +20,8 @@ After that the two devices stay connected and either side can send more files. A
 
 **Share menu.** Installed as an app from Chrome or Edge, the site registers as a share target: Share → Perekin in the system menu opens it with the files already chosen. The service worker keeps the shared files in IndexedDB for the page to pick up. Safari does not let sites receive shared files, so this does not work on an iPhone.
 
+**Usage statistics.** The published site counts visits and a few anonymous events with Umami, without cookies: first-visit answers, devices found, files chosen, connections, the network path and finished or failed transfers. Events never carry file names, links, device names or addresses, and sizes go in rough buckets. The site ID is `statsId` in `web/index.html`; nothing is loaded while it is empty or on any other host.
+
 **Known devices.** A device this browser has exchanged files with stays in the list as "offline" when it is away; devices that were only seen nearby are not remembered. Files sent to an offline device wait on the page and go as soon as that device opens Perekin.
 
 **Notifications.** When a Mac running the Perekin app is on the network, the start screen offers to turn notifications on. A page cannot send notifications itself, so they are delivered by that app: on every send the sending page asks it to notify the receiving device. A notification from the Mac's own file carries the file and starts the download when tapped; one sent on behalf of another device opens the site, where the files then arrive. Without a Mac app on the network nothing is notified and the receiving device is simply waited for. On an iPhone or iPad notifications work only after the site is added to the Home Screen.
